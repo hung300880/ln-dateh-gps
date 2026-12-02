@@ -6,5 +6,6 @@
 
 - Ứng dụng web: https://hung300880.github.io/ln-dateh-gps/
 - Công cụ MBTiles (máy tính): https://hung300880.github.io/ln-dateh-gps/mbtiles-tool.html
+- Chuyển đổi MapInfo → GeoJSON/KML/MBTiles (máy tính): https://hung300880.github.io/ln-dateh-gps/mapinfo-tool.html
 - Tải APK Android: xem mục Releases.
 - Hướng dẫn chi tiết: [HUONG-DAN.md](HUONG-DAN.md)

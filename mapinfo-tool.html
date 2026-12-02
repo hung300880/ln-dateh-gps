@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chuyển đổi MapInfo</title>
+<link rel="icon" href="icons/logo-64.png">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<style>
+:root { --g:#1b5e20; --g2:#2e7d32; --line:#d6e2d6; --bg:#fff; --fg:#1a1a1a; --mut:#5f6f5f; --light:#eef6ee; --warn:#8a5a00; --warnbg:#fff4dc; }
+@media (prefers-color-scheme: dark) { :root { --bg:#141a14; --fg:#e6eee6; --line:#2c3a2c; --mut:#9ab09a; --light:#1d2b1d; --warn:#ffcf70; --warnbg:#3a2e12; } }
+* { box-sizing: border-box; }
+body { margin:0; font-family: system-ui, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--fg); height:100vh; display:flex; flex-direction:column; font-size:14px; }
+header { background:var(--g); color:#fff; padding:10px 16px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+header h1 { font-size:17px; margin:0; flex:1; min-width:240px; }
+header a { color:#c8e6c9; }
+main { flex:1; display:flex; min-height:0; }
+aside { width:440px; max-width:48vw; overflow:auto; border-right:1px solid var(--line); padding:12px 14px 30px; }
+#map { flex:1; }
+@media (max-width:760px) { main { flex-direction:column; } aside { width:auto; max-width:none; height:55%; border-right:none; border-bottom:1px solid var(--line); } }
+h3 { margin:16px 0 6px; font-size:14.5px; color:var(--g2); }
+@media (prefers-color-scheme: dark) { h3 { color:#8fd694; } }
+.btn { border:1px solid var(--line); background:var(--bg); color:var(--fg); border-radius:8px; padding:8px 12px; cursor:pointer; font-size:14px; }
+.btn.p { background:var(--g2); color:#fff; border-color:var(--g2); }
+.btn:disabled { opacity:.5; cursor:default; }
+label { display:block; margin:8px 0 3px; font-weight:600; color:var(--mut); font-size:12.5px; }
+input, select { width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:7px; background:var(--bg); color:var(--fg); font:inherit; }
+input[type=checkbox] { width:auto; }
+input[type=color] { width:34px; height:24px; padding:0 2px; border-radius:4px; cursor:pointer; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+td, th { border-bottom:1px solid var(--line); padding:4px; text-align:left; vertical-align:middle; }
+th { color:var(--mut); font-weight:600; font-size:12px; }
+.num { text-align:right; font-variant-numeric: tabular-nums; }
+.row { display:flex; gap:8px; align-items:end; } .row > * { flex:1; }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; }
+.note { background:var(--light); border-left:3px solid var(--g2); padding:8px 10px; border-radius:6px; font-size:12.5px; margin:10px 0; line-height:1.45; }
+.warn { background:var(--warnbg); border-left:3px solid #e0a000; color:var(--warn); padding:6px 10px; border-radius:6px; font-size:12.5px; margin:6px 0; }
+.mut { color:var(--mut); font-size:12.5px; }
+.drop { border:2px dashed var(--line); border-radius:10px; padding:18px; text-align:center; color:var(--mut); cursor:pointer; line-height:1.5; }
+.drop.over { border-color:var(--g2); background:var(--light); }
+.lyr { border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin:8px 0; cursor:pointer; }
+.lyr.on { border-color:var(--g2); box-shadow:0 0 0 2px rgba(46,125,50,.25); }
+.lyr b { font-size:14px; }
+.chk { display:flex; align-items:center; gap:6px; font-weight:400; color:var(--fg); font-size:13px; margin:6px 0; }
+.exp { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+.exp .btn { flex:1 1 30%; }
+#prog { height:6px; background:var(--light); border-radius:3px; overflow:hidden; margin-top:8px; display:none; }
+#prog div { height:100%; width:0; background:var(--g2); transition:width .2s; }
+#log { font-size:12.5px; color:var(--mut); margin-top:6px; white-space:pre-wrap; }
+.sw { display:inline-block; width:14px; height:14px; border:1px solid #333; border-radius:3px; vertical-align:middle; }
+.lbl { background:transparent; border:none; box-shadow:none; color:#000; font-weight:700; font-size:11px; text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff; padding:0; text-align:center; line-height:1.1; }
+.lbl::before { display:none; }
+.kv td:first-child { color:var(--mut); width:42%; }
+footer { font-size:11.5px; color:var(--mut); margin-top:18px; line-height:1.5; }
+</style>
+</head>
+<body>
+<header><h1>🗂️ Chuyển đổi bản đồ MapInfo → GeoJSON / KML / MBTiles — LN DaTeh GPS <span style="font-weight:400;font-size:12px;opacity:.85">© 2026 Trần Trọng Hùng – Giám đốc · Đơn vị sử dụng: Công ty TNHH MTV Lâm nghiệp Đạ Tẻh</span></h1><a href="mbtiles-tool.html">Công cụ MBTiles</a><a href="index.html">Mở ứng dụng ›</a></header>
+<main>
+<aside>
+  <div class="note">Chuyển file bản đồ MapInfo (<b>.TAB</b> kèm .MAP .DAT .ID, hoặc <b>.MIF</b> kèm .MID) sang định dạng nạp vào ứng dụng LN DaTeh GPS. Công cụ <b>giữ nguyên màu tô hiện trạng</b> của MapInfo và các trường <b>tiểu khu, khoảnh, lô</b>.<br>🔒 Dữ liệu chỉ xử lý trên máy này, <b>không tải lên Internet</b>.</div>
+
+  <h3>① Chọn file MapInfo</h3>
+  <div class="drop" id="drop">Kéo-thả <b>tất cả các file</b> của lớp bản đồ vào đây<br>(.TAB .MAP .DAT .ID .IND hoặc .MIF .MID)<br>hoặc bấm để chọn — chọn được nhiều lớp cùng lúc</div>
+  <div class="row" style="margin-top:6px"><button class="btn" id="pickDir">📁 Chọn cả thư mục</button><button class="btn" id="clearAll">🗑 Xoá danh sách</button></div>
+  <input type="file" id="fi" multiple accept=".tab,.map,.dat,.id,.ind,.mif,.mid,.dbf,.TAB,.MAP,.DAT,.ID,.IND,.MIF,.MID,.DBF" hidden>
+  <input type="file" id="fd" webkitdirectory hidden>
+  <div id="layers"></div>
+
+  <div id="cfg" hidden>
+    <h3>② Hệ tọa độ & bảng mã</h3>
+    <label>Hệ tọa độ của file</label>
+    <select id="crsSel"></select>
+    <div class="mut" id="crsInfo"></div>
+    <label class="chk"><input type="checkbox" id="tcvn"> Chuyển chữ TCVN3 (font .VnTime) sang Unicode</label>
+
+    <h3>③ Trường thông tin lâm nghiệp</h3>
+    <div class="grid2">
+      <div><label>Tiểu khu</label><select id="f_tk"></select></div>
+      <div><label>Khoảnh</label><select id="f_khoanh"></select></div>
+      <div><label>Lô</label><select id="f_lo"></select></div>
+      <div><label>Hiện trạng (mã)</label><select id="f_ldlr"></select></div>
+      <div><label>Diện tích (ha)</label><select id="f_dt"></select></div>
+      <div><label>Nhãn trên bản đồ</label><select id="labMode"><option value="lo_ldlr">Lô + hiện trạng</option><option value="tk_k_lo">TK.Khoảnh.Lô</option><option value="none">Không hiện</option></select></div>
+    </div>
+
+    <h3>④ Màu hiện trạng</h3>
+    <div class="mut" id="colorSrc"></div>
+    <table id="legend"></table>
+
+    <h3>⑤ Xuất file</h3>
+    <div class="exp">
+      <button class="btn p" id="xGeo">⬇ GeoJSON</button>
+      <button class="btn p" id="xKml">⬇ KML</button>
+      <button class="btn p" id="xMbt">⬇ MBTiles</button>
+    </div>
+    <details style="margin-top:8px"><summary class="mut" style="cursor:pointer">Tuỳ chọn MBTiles (ảnh bản đồ hiện trạng)</summary>
+      <div class="grid2">
+        <div><label>Zoom nhỏ nhất</label><select id="zmin"></select></div>
+        <div><label>Zoom lớn nhất</label><select id="zmax"></select></div>
+        <div><label>Độ đậm màu tô</label><select id="fop"><option value="0.35">Nhạt (35%)</option><option value="0.5" selected>Vừa (50%)</option><option value="0.7">Đậm (70%)</option><option value="1">Đặc (100%)</option></select></div>
+        <div><label>Nhãn lô từ zoom</label><select id="lz"><option value="14">14</option><option value="15" selected>15</option><option value="16">16</option><option value="99">Không vẽ nhãn</option></select></div>
+      </div>
+      <div class="mut" id="tileEst" style="margin-top:6px"></div>
+    </details>
+    <div id="prog"><div></div></div>
+    <div id="log"></div>
+
+    <div class="note" style="margin-top:14px"><b>Nên dùng định dạng nào?</b><br>
+      • <b>GeoJSON</b> (khuyến nghị): nạp vào ứng dụng bằng ☰ Menu → <i>Nhập file</i>. Có đủ màu, nhãn lô, chạm vào lô xem thuộc tính, tìm lô, bật/tắt từng loại hiện trạng.<br>
+      • <b>KML</b>: mở được trên Google Earth, Google My Maps và nạp vào ứng dụng (giữ màu và thuộc tính).<br>
+      • <b>MBTiles</b>: bản đồ hiện trạng dạng ảnh, nhẹ khi lớp rất lớn (hàng chục nghìn lô), xem offline; không tra được thuộc tính.</div>
+  </div>
+
+  <footer>Bộ đọc MapInfo viết riêng cho LN DaTeh GPS, đã đối chiếu kết quả với thư viện GDAL. Hỗ trợ: vùng (kể cả vùng nhiều mảnh, có lỗ), đường, điểm, chữ nhật, elip; MapInfo 7.x–16.x (file .TAB dạng NATIVE/DBF) và MIF/MID. Không hỗ trợ: đối tượng chữ (Text), cung tròn, ảnh raster.</footer>
+</aside>
+<div id="map"></div>
+</main>
+
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/proj4.js"></script>
+<script src="vendor/sql-wasm.js"></script>
+<script src="js/crs.js"></script>
+<script src="js/mapinfo.js"></script>
+<script src="js/mbtiles.js"></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (v, d = 2) => (+v).toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+// Màu mặc định khi file không có màu tô (theo mã hiện trạng đang dùng tại Công ty)
+const KNOWN = { DTK: '#d0d0d0', HG: '#ff80ff', TXB: '#00ff00', TXG: '#00e000', TXN: '#b0ffb0', TXP: '#66cc66', TXK: '#80d080', RTG: '#ff9933', RTN: '#ffcc99', NN: '#ffff99', MN: '#66ccff', DT: '#d0d0d0', DKH: '#e0e0e0' };
+const PALETTE = ['#e6194b', '#3cb44b', '#ffe119', '#4363d8', '#f58231', '#911eb4', '#46f0f0', '#f032e6', '#bcf60c', '#fabebe', '#008080', '#e6beff', '#9a6324', '#fffac8', '#800000', '#aaffc3', '#808000', '#ffd8b1', '#000075', '#808080'];
+const FIELD_RX = {
+  tk: /^(tk|tieu_?khu|tieukhu|ma_?tk|matk|so_?tk|sotk|tiểu khu|tiểu_khu)$/i,
+  khoanh: /^(khoanh|k|ma_?khoanh|so_?khoanh|makhoanh|sokhoanh|khoảnh)$/i,
+  lo: /^(lo|so_?lo|ma_?lo|malo|solo|lô|ten_?lo)$/i,
+  ldlr: /^(ldlr|maldlr|ma_?ldlr|hien_?trang|hientrang|trang_?thai|trangthai|ht|ma_?ht|maht|ldlr_?moi|hiện trạng)$/i,
+  dt: /^(dtich|dien_?tich|dientich|dt|area|dt_?ha|dtich_?ha|diện tích)$/i,
+};
+
+// ---------- Bản đồ xem trước ----------
+const map = L.map('map', { preferCanvas: true }).setView([11.55, 107.55], 10);
+const bases = {
+  'Ảnh vệ tinh (Esri)': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 18, attribution: '© Esri' }),
+  'OpenStreetMap': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 20, maxNativeZoom: 19, attribution: '© OpenStreetMap' }),
+};
+bases['Ảnh vệ tinh (Esri)'].addTo(map);
+L.control.layers(bases).addTo(map);
+L.control.scale({ imperial: false }).addTo(map);
+const labelLayer = L.layerGroup().addTo(map);
+
+// ---------- Trạng thái ----------
+const S = { layers: [], cur: null };
+let uid = 0;
+
+// ---------- Đọc file ----------
+const drop = $('#drop');
+drop.onclick = () => $('#fi').click();
+$('#pickDir').onclick = () => $('#fd').click();
+$('#fi').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+$('#fd').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+$('#clearAll').onclick = () => { S.layers.forEach(l => l.lf && map.removeLayer(l.lf)); S.layers = []; S.cur = null; labelLayer.clearLayers(); renderList(); $('#cfg').hidden = true; };
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => addFiles([...e.dataTransfer.files]));
+
+async function addFiles(files) {
+  const groups = {};
+  files.forEach(f => {
+    const m = f.name.match(/^(.*)\.([^.]+)$/); if (!m) return;
+    const dir = (f.webkitRelativePath || '').split('/').slice(0, -1).join('/');
+    const key = (dir + '/' + m[1]).toLowerCase();
+    (groups[key] = groups[key] || { base: m[1], files: {} }).files[f.name] = f;
+  });
+  const keys = Object.keys(groups).filter(k => Object.keys(groups[k].files).some(n => /\.(tab|mif)$/i.test(n)));
+  if (!keys.length) { log('⚠ Không thấy file .TAB hoặc .MIF trong các file đã chọn.'); return; }
+  for (const k of keys) {
+    const g = groups[k];
+    log('Đang đọc ' + g.base + '…');
+    await new Promise(r => setTimeout(r, 20));
+    try {
+      const bufs = {};
+      for (const n of Object.keys(g.files)) if (!/\.ind$/i.test(n)) bufs[n] = await g.files[n].arrayBuffer();
+      let src;
+      const mifName = Object.keys(bufs).find(n => /\.mif$/i.test(n));
+      const tabName = Object.keys(bufs).find(n => /\.tab$/i.test(n));
+      if (tabName) src = MapInfo.readTABSet(bufs, g.base);
+      else {
+        const mifBytes = new Uint8Array(bufs[mifName]);
+        const head = new TextDecoder('latin1').decode(mifBytes.subarray(0, 4000));
+        const cs = (head.match(/Charset\s+"([^"]*)"/i) || [])[1];
+        const dec = MapInfo.makeDecoder(cs);
+        const midName = Object.keys(bufs).find(n => /\.mid$/i.test(n));
+        src = MapInfo.readMIF(dec(mifBytes), midName ? dec(new Uint8Array(bufs[midName])) : null);
+        if (!midName) src.warnings.push('Thiếu file .MID – không có thuộc tính');
+      }
+      const L0 = { id: ++uid, name: g.base, src, crsSel: 'auto', tcvn: false, map: {}, colors: {}, labMode: 'lo_ldlr' };
+      if (src.crs.unknown) L0.crsSel = CRS.DEFAULT;
+      const fields = src.fields.map(f => f.name);
+      Object.keys(FIELD_RX).forEach(k2 => { L0.map[k2] = fields.find(f => FIELD_RX[k2].test(f)) || ''; });
+      L0.tcvn = MapInfo.looksTCVN3(src.features.slice(0, 300).flatMap(f => Object.values(f.props)));
+      S.layers.push(L0);
+      build(L0);
+      select(L0);
+      log('✔ Đã đọc ' + g.base + ': ' + src.features.length + ' đối tượng.');
+    } catch (e) { console.error(e); log('✖ ' + g.base + ': ' + e.message); }
+  }
+  renderList();
+}
+
+// ---------- Dựng GeoJSON WGS84 từ dữ liệu gốc ----------
+function crsDef(L0) { return L0.crsSel === 'auto' ? L0.src.crs.proj4 : CRS.BY[L0.crsSel].def; }
+function build(L0) {
+  const def = crsDef(L0);
+  const geo = L0.crsSel === 'auto' ? !L0.src.crs.projected : !!CRS.BY[L0.crsSel].geo;
+  const tr = def ? proj4(def, 'WGS84') : null;
+  const T = p => { const q = tr.forward([p[0], p[1]]); return [Math.round(q[0] * 1e7) / 1e7, Math.round(q[1] * 1e7) / 1e7]; };
+  const mapC = (c, f) => typeof c[0] === 'number' ? f(c) : c.map(x => mapC(x, f));
+  const vnPlanar = proj4('WGS84', CRS.BY[CRS.DEFAULT].def);
+  const m = L0.map;
+  const classes = {}; let pi = 0, hasBrush = false;
+  L0.src.features.forEach(f => { if (f.style.fill && !f.style.noFill) hasBrush = true; });
+  L0.hasBrush = hasBrush;
+  const feats = L0.src.features.map((f, i) => {
+    const p = {};
+    Object.keys(f.props).forEach(k => { let v = f.props[k]; if (L0.tcvn && typeof v === 'string') v = MapInfo.tcvn3(v); if (v !== null && v !== '') p[k] = typeof v === 'string' ? v.trim() : v; });
+    // chuẩn hoá tên trường để ứng dụng nhận ra (giữ nguyên trường gốc)
+    ['tk', 'khoanh', 'lo', 'ldlr'].forEach(k => { if (m[k] && m[k] !== k && p[m[k]] != null && p[k] == null) p[k] = p[m[k]]; });
+    if (m.dt && m.dt !== 'dtich' && p[m.dt] != null && p.dtich == null && typeof p[m.dt] === 'number') p.dtich = p[m.dt];
+    const g = f.geometry;
+    // diện tích tính lại theo VN2000 (m²→ha)
+    if (/Polygon/.test(g.type)) {
+      const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+      let a = 0;
+      polys.forEach(pl => pl.forEach((r, k) => {
+        const rr = geo || !def ? r.map(c => vnPlanar.forward(c)) : r;
+        const v = Math.abs(MapInfo.ringArea(rr)); a += k ? -v : v;
+      }));
+      p.dt_tinh_ha = Math.round(a) / 10000;
+    }
+    // màu
+    const key = classKey(L0, p, f);
+    const c = classes[key] || (classes[key] = { n: 0, ha: 0, src: f.style.fill && !f.style.noFill ? f.style.fill : null });
+    c.n++; c.ha += +(p[m.dt] != null ? p[m.dt] : p.dt_tinh_ha) || 0;
+    let fill = f.style.fill && !f.style.noFill ? f.style.fill : null;
+    if (!fill) { const code = String(p.ldlr || '').toUpperCase(); fill = KNOWN[code] || (c.auto || (c.auto = PALETTE[pi++ % PALETTE.length])); }
+    if (L0.colors[key]) fill = L0.colors[key];
+    c.fill = c.fill || fill;
+    if (/Polygon/.test(g.type)) p._fill = fill;
+    p._stroke = f.style.stroke || (/Line/.test(g.type) ? fill : '#000000');
+    p._weight = f.style.weight || 1;
+    if (g.type === 'Point' && f.style.color) p._color = f.style.color;
+    return { type: 'Feature', properties: p, geometry: { type: g.type, coordinates: tr ? mapC(g.coordinates, T) : g.coordinates }, _key: key };
+  });
+  L0.classes = classes;
+  L0.fc = { type: 'FeatureCollection', name: L0.name, features: feats };
+  draw(L0);
+}
+function classKey(L0, p, f) {
+  const v = p.ldlr != null ? p.ldlr : (L0.map.ldlr ? p[L0.map.ldlr] : null);
+  if (v != null && v !== '') return String(v);
+  if (f && f.style.fill && !f.style.noFill) return f.style.fill;
+  return '(không có mã)';
+}
+
+// ---------- Vẽ xem trước ----------
+function labelText(L0, p) {
+  if (L0.labMode === 'none') return '';
+  if (L0.labMode === 'tk_k_lo') return [p.tk, p.khoanh, p.lo].filter(v => v != null && v !== '').join('.');
+  if (p.lo == null) return '';
+  return esc(p.lo) + (p.ldlr ? '<br><small>' + esc(p.ldlr) + '</small>' : '');
+}
+function draw(L0) {
+  if (L0.lf) map.removeLayer(L0.lf);
+  const fop = +$('#fop').value;
+  L0.lf = L.geoJSON(L0.fc, {
+    style: f => ({ color: f.properties._stroke || '#000', weight: Math.max(1, f.properties._weight || 1), fillColor: f.properties._fill || '#888', fillOpacity: f.properties._fill ? Math.min(0.85, fop) : 0, opacity: 0.9 }),
+    pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 5, color: '#fff', weight: 1, fillColor: f.properties._color || '#d32f2f', fillOpacity: 1 }),
+    onEachFeature: (f, l) => l.on('click', () => l.bindPopup(popup(f.properties), { maxWidth: 320 }).openPopup()),
+  }).addTo(map);
+  updateLabels();
+}
+function popup(p) {
+  const head = [p.tk && 'TK ' + p.tk, p.khoanh && 'K ' + p.khoanh, p.lo && 'Lô ' + p.lo].filter(Boolean).join(' · ') || 'Đối tượng';
+  const keys = Object.keys(p).filter(k => k[0] !== '_');
+  return `<b>${p._fill ? `<span class="sw" style="background:${esc(p._fill)}"></span> ` : ''}${esc(head)}</b><table class="kv">${keys.map(k => `<tr><td>${esc(k)}</td><td>${esc(p[k])}</td></tr>`).join('')}</table>`;
+}
+function updateLabels() {
+  labelLayer.clearLayers();
+  const L0 = S.cur; if (!L0 || !L0.lf || map.getZoom() < 15 || L0.labMode === 'none') return;
+  const b = map.getBounds().pad(0.1); let n = 0;
+  L0.lf.eachLayer(l => {
+    if (n > 800 || !l.getBounds) return;
+    const lb = l.getBounds(); if (!b.intersects(lb)) return;
+    const t = labelText(L0, l.feature.properties); if (!t) return;
+    const pt = labelPoint(l.feature.geometry); if (!pt) return;
+    L.tooltip({ permanent: true, direction: 'center', className: 'lbl', interactive: false }).setLatLng([pt[1], pt[0]]).setContent(t).addTo(labelLayer); n++;
+  });
+}
+map.on('moveend zoomend', updateLabels);
+
+// Điểm đặt nhãn: điểm giữa đoạn cắt ngang lớn nhất qua vòng ngoài lớn nhất (luôn nằm trong lô)
+function labelPoint(g) {
+  if (!g || !/Polygon/.test(g.type)) return null;
+  const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+  let best = null, ba = -1;
+  polys.forEach(pl => { const a = Math.abs(MapInfo.ringArea(pl[0])); if (a > ba) { ba = a; best = pl; } });
+  const r = best[0];
+  let minY = Infinity, maxY = -Infinity; r.forEach(c => { if (c[1] < minY) minY = c[1]; if (c[1] > maxY) maxY = c[1]; });
+  let bp = null, bw = -1;
+  for (let k = 1; k < 8; k++) {
+    const y = minY + (maxY - minY) * k / 8, xs = [];
+    best.forEach(ring => { for (let i = 0; i < ring.length - 1; i++) { const a = ring[i], b2 = ring[i + 1]; if ((a[1] > y) !== (b2[1] > y)) xs.push(a[0] + (y - a[1]) * (b2[0] - a[0]) / (b2[1] - a[1])); } });
+    xs.sort((a, b2) => a - b2);
+    for (let i = 0; i + 1 < xs.length; i += 2) { const w = xs[i + 1] - xs[i]; if (w > bw) { bw = w; bp = [(xs[i] + xs[i + 1]) / 2, y]; } }
+  }
+  return bp;
+}
+
+// ---------- Danh sách lớp & cấu hình ----------
+function renderList() {
+  $('#layers').innerHTML = S.layers.map(l => {
+    const ha = Object.values(l.classes || {}).reduce((s, c) => s + c.ha, 0);
+    const geomTypes = [...new Set(l.fc.features.map(f => f.geometry.type.replace('Multi', '')))].map(t => ({ Polygon: 'vùng', LineString: 'đường', Point: 'điểm' }[t] || t)).join(', ');
+    return `<div class="lyr ${S.cur === l ? 'on' : ''}" data-id="${l.id}"><b>${esc(l.name)}</b> <span class="mut">· ${l.fc.features.length} ${esc(geomTypes)}${ha ? ' · ' + fmt(ha) + ' ha' : ''}</span>
+      ${l.src.warnings.map(w => `<div class="warn">⚠ ${esc(w)}</div>`).join('')}</div>`;
+  }).join('');
+  document.querySelectorAll('.lyr').forEach(d => d.onclick = () => select(S.layers.find(l => l.id === +d.dataset.id)));
+}
+function select(L0) {
+  S.cur = L0; $('#cfg').hidden = !L0; if (!L0) return;
+  // hệ tọa độ
+  $('#crsSel').innerHTML = `<option value="auto" ${L0.src.crs.unknown ? 'disabled' : ''}>Theo file: ${esc(L0.src.crs.label)}</option>` + CRS.LIST.filter(c => !c.dms).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  $('#crsSel').value = L0.crsSel;
+  $('#crsInfo').textContent = L0.src.crs.unknown ? '⚠ File không ghi hệ tọa độ – đang dùng VN2000 Lâm Đồng (KTT 107°45′). Kiểm tra vị trí trên ảnh vệ tinh.' : 'Tự nhận từ file. Chỉ đổi khi vị trí lô lệch so với ảnh vệ tinh.';
+  $('#tcvn').checked = L0.tcvn;
+  const opts = ['<option value="">— không có —</option>'].concat(L0.src.fields.map(f => `<option>${esc(f.name)}</option>`)).join('');
+  ['tk', 'khoanh', 'lo', 'ldlr', 'dt'].forEach(k => { const s = $('#f_' + k); s.innerHTML = opts; s.value = L0.map[k] || ''; });
+  $('#labMode').value = L0.labMode;
+  renderLegend(L0); renderList(); estimate();
+  const b = L0.lf.getBounds(); if (b.isValid()) map.fitBounds(b, { padding: [20, 20] });
+}
+function renderLegend(L0) {
+  $('#colorSrc').textContent = L0.hasBrush ? 'Màu lấy từ màu tô (Brush) trong file MapInfo. Có thể đổi màu từng loại bên dưới.' : 'File không có màu tô – đã tự gán màu theo mã hiện trạng. Có thể đổi màu bên dưới.';
+  const ks = Object.keys(L0.classes).sort((a, b) => L0.classes[b].ha - L0.classes[a].ha || a.localeCompare(b));
+  const tot = ks.reduce((s, k) => s + L0.classes[k].ha, 0);
+  $('#legend').innerHTML = `<tr><th>Màu</th><th>Hiện trạng</th><th class="num">Số lô</th><th class="num">Diện tích (ha)</th></tr>` +
+    ks.map(k => { const c = L0.classes[k]; return `<tr><td><input type="color" data-k="${esc(k)}" value="${esc(L0.colors[k] || c.fill || '#888888')}"></td><td>${esc(k)}</td><td class="num">${c.n}</td><td class="num">${fmt(c.ha)}</td></tr>`; }).join('') +
+    `<tr><th></th><th>Tổng</th><th class="num">${L0.fc.features.length}</th><th class="num">${fmt(tot)}</th></tr>`;
+  document.querySelectorAll('#legend input[type=color]').forEach(inp => inp.onchange = () => { L0.colors[inp.dataset.k] = inp.value; build(L0); renderLegend(L0); });
+}
+$('#crsSel').onchange = e => { const L0 = S.cur; L0.crsSel = e.target.value; build(L0); renderList(); const b = L0.lf.getBounds(); if (b.isValid()) map.fitBounds(b); estimate(); };
+$('#tcvn').onchange = e => { S.cur.tcvn = e.target.checked; build(S.cur); renderLegend(S.cur); };
+['tk', 'khoanh', 'lo', 'ldlr', 'dt'].forEach(k => $('#f_' + k).onchange = e => { S.cur.map[k] = e.target.value; build(S.cur); renderLegend(S.cur); renderList(); });
+$('#labMode').onchange = e => { S.cur.labMode = e.target.value; updateLabels(); };
+$('#fop').onchange = () => S.cur && draw(S.cur);
+
+// ---------- Xuất ----------
+function log(s) { $('#log').textContent = s; }
+function prog(v) { $('#prog').style.display = v == null ? 'none' : 'block'; $('#prog div').style.width = (v || 0) * 100 + '%'; }
+function download(data, name, type) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+const outName = L0 => L0.name.replace(/[\\/:*?"<>|]+/g, '_');
+function cleanFC(L0) {
+  const meta = { _lndt_ref: { tool: 'mapinfo-tool', labMode: L0.labMode } };
+  return { type: 'FeatureCollection', name: L0.name, features: L0.fc.features.map(f => ({ type: 'Feature', properties: f.properties, geometry: f.geometry })), ...meta };
+}
+$('#xGeo').onclick = () => { const L0 = S.cur; download(JSON.stringify(cleanFC(L0)), outName(L0) + '.geojson', 'application/geo+json'); log('✔ Đã xuất ' + outName(L0) + '.geojson – chép vào điện thoại rồi nạp bằng ☰ Menu → Nhập file.'); };
+
+// KML: màu dạng aabbggrr
+const kcol = (hex, a) => { const h = (hex || '#888888').replace('#', ''); return a + h.slice(4, 6) + h.slice(2, 4) + h.slice(0, 2); };
+function kmlCoords(r) { return r.map(c => c[0] + ',' + c[1]).join(' '); }
+function kmlGeom(g) {
+  const poly = pl => `<Polygon><outerBoundaryIs><LinearRing><coordinates>${kmlCoords(pl[0])}</coordinates></LinearRing></outerBoundaryIs>${pl.slice(1).map(h => `<innerBoundaryIs><LinearRing><coordinates>${kmlCoords(h)}</coordinates></LinearRing></innerBoundaryIs>`).join('')}</Polygon>`;
+  switch (g.type) {
+    case 'Point': return `<Point><coordinates>${g.coordinates[0]},${g.coordinates[1]}</coordinates></Point>`;
+    case 'MultiPoint': return `<MultiGeometry>${g.coordinates.map(c => `<Point><coordinates>${c[0]},${c[1]}</coordinates></Point>`).join('')}</MultiGeometry>`;
+    case 'LineString': return `<LineString><coordinates>${kmlCoords(g.coordinates)}</coordinates></LineString>`;
+    case 'MultiLineString': return `<MultiGeometry>${g.coordinates.map(l => `<LineString><coordinates>${kmlCoords(l)}</coordinates></LineString>`).join('')}</MultiGeometry>`;
+    case 'Polygon': return poly(g.coordinates);
+    case 'MultiPolygon': return `<MultiGeometry>${g.coordinates.map(poly).join('')}</MultiGeometry>`;
+  }
+  return '';
+}
+$('#xKml').onclick = () => {
+  const L0 = S.cur, fop = Math.round(+$('#fop').value * 255).toString(16).padStart(2, '0');
+  const styles = {}, pm = [];
+  L0.fc.features.forEach(f => {
+    const p = f.properties;
+    const sid = 's' + (p._fill || 'x').replace('#', '') + '_' + (p._stroke || '').replace('#', '') + '_' + (p._weight || 1);
+    styles[sid] = `<Style id="${sid}"><LineStyle><color>${kcol(p._stroke || '#000000', 'ff')}</color><width>${p._weight || 1}</width></LineStyle><PolyStyle><color>${kcol(p._fill, fop)}</color>${p._fill ? '' : '<fill>0</fill>'}</PolyStyle><IconStyle><color>${kcol(p._color || p._fill || '#d32f2f', 'ff')}</color></IconStyle></Style>`;
+    const name = [p.tk, p.khoanh, p.lo].filter(v => v != null && v !== '').join('.') || p.lo || '';
+    const ext = Object.keys(p).map(k => `<Data name="${esc(k)}"><value>${esc(p[k])}</value></Data>`).join('');
+    pm.push(`<Placemark><name>${esc(name)}</name><styleUrl>#${sid}</styleUrl><ExtendedData>${ext}</ExtendedData>${kmlGeom(f.geometry)}</Placemark>`);
+  });
+  const kml = `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${esc(L0.name)}</name><description>Chuyển từ MapInfo bằng LN DaTeh GPS – Công ty TNHH MTV Lâm nghiệp Đạ Tẻh</description>${Object.values(styles).join('')}\n${pm.join('\n')}\n</Document></kml>`;
+  download(kml, outName(L0) + '.kml', 'application/vnd.google-earth.kml+xml');
+  log('✔ Đã xuất ' + outName(L0) + '.kml');
+};
+
+// ---------- MBTiles ảnh (raster PNG) ----------
+for (let z = 8; z <= 19; z++) { $('#zmin').insertAdjacentHTML('beforeend', `<option ${z === 12 ? 'selected' : ''}>${z}</option>`); $('#zmax').insertAdjacentHTML('beforeend', `<option ${z === 17 ? 'selected' : ''}>${z}</option>`); }
+['#zmin', '#zmax', '#lz'].forEach(s => $(s).onchange = estimate);
+const MX = lon => (lon + 180) / 360, MY = lat => { const s = Math.sin(lat * Math.PI / 180); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
+function prepTiles(L0) {
+  // toạ độ Mercator chuẩn hoá [0..1] + khung bao từng đối tượng
+  return L0.fc.features.map(f => {
+    const g = f.geometry; const mc = c => typeof c[0] === 'number' ? [MX(c[0]), MY(c[1])] : c.map(mc);
+    const coords = mc(g.coordinates);
+    let x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+    const walk = c => { if (typeof c[0] === 'number') { if (c[0] < x0) x0 = c[0]; if (c[0] > x1) x1 = c[0]; if (c[1] < y0) y0 = c[1]; if (c[1] > y1) y1 = c[1]; } else c.forEach(walk); };
+    walk(coords);
+    const lp = /Polygon/.test(g.type) ? labelPoint(g) : null;
+    return { type: g.type, coords, bb: [x0, y0, x1, y1], p: f.properties, lab: lp ? [MX(lp[0]), MY(lp[1])] : null };
+  });
+}
+function tileIndex(items, z, lz) {
+  const n = 2 ** z, idx = new Map(), PAD = 2 / 256;
+  items.forEach((it, i) => {
+    const tx0 = Math.max(0, Math.floor(it.bb[0] * n - PAD)), tx1 = Math.min(n - 1, Math.floor(it.bb[2] * n + PAD));
+    const ty0 = Math.max(0, Math.floor(it.bb[1] * n - PAD)), ty1 = Math.min(n - 1, Math.floor(it.bb[3] * n + PAD));
+    for (let x = tx0; x <= tx1; x++) for (let y = ty0; y <= ty1; y++) { const k = x + ',' + y; (idx.get(k) || idx.set(k, []).get(k)).push(i); }
+    if (z >= lz && it.lab) { // nhãn có thể tràn sang ô bên cạnh
+      const LP = 60 / 256;
+      for (let x = Math.floor(it.lab[0] * n - LP); x <= Math.floor(it.lab[0] * n + LP); x++) for (let y = Math.floor(it.lab[1] * n - LP / 3); y <= Math.floor(it.lab[1] * n + LP / 3); y++) {
+        if (x < 0 || y < 0 || x >= n || y >= n) continue; const k = x + ',' + y; const a = idx.get(k) || idx.set(k, []).get(k); if (a[a.length - 1] !== i) a.push(i);
+      }
+    }
+  });
+  return idx;
+}
+function estimate() {
+  const L0 = S.cur; if (!L0) return;
+  const zmin = +$('#zmin').value, zmax = +$('#zmax').value;
+  if (zmin > zmax) { $('#tileEst').textContent = '⚠ Zoom nhỏ nhất phải ≤ zoom lớn nhất.'; return; }
+  const items = prepTiles(L0); let t = 0;
+  for (let z = zmin; z <= zmax; z++) t += tileIndex(items, z, 99).size;
+  L0._est = t;
+  $('#tileEst').textContent = `Ước tính ${t.toLocaleString('vi-VN')} ô ảnh (~${fmt(t * 6 / 1024, 1)} MB). ` + (t > 60000 ? '⚠ Quá nhiều – hãy giảm zoom lớn nhất.' : 'Zoom 17 đủ xem chi tiết từng lô; ứng dụng tự phóng to khi zoom sâu hơn.');
+}
+function drawTile(ctx, items, list, z, x, y, fop, lz, labMode) {
+  const n = 2 ** z * 256, ox = x * 256, oy = y * 256;
+  const P = c => [c[0] * n - ox, c[1] * n - oy];
+  const ring = r => r.forEach((c, i) => { const q = P(c); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); });
+  ctx.lineJoin = 'round';
+  list.forEach(i => {
+    const it = items[i], p = it.p;
+    if (/Polygon/.test(it.type)) {
+      const polys = it.type === 'Polygon' ? [it.coords] : it.coords;
+      ctx.beginPath(); polys.forEach(pl => pl.forEach(r => { ring(r); ctx.closePath(); }));
+      if (p._fill) { ctx.globalAlpha = fop; ctx.fillStyle = p._fill; ctx.fill('evenodd'); ctx.globalAlpha = 1; }
+      ctx.strokeStyle = p._stroke || '#000'; ctx.lineWidth = Math.max(1, p._weight || 1) * (z >= 15 ? 1.2 : 0.8); ctx.stroke();
+    } else if (/LineString/.test(it.type)) {
+      const ls = it.type === 'LineString' ? [it.coords] : it.coords;
+      ctx.beginPath(); ls.forEach(ring); ctx.strokeStyle = p._stroke || '#c00'; ctx.lineWidth = Math.max(1.5, p._weight || 1); ctx.stroke();
+    } else {
+      const pts = it.type === 'Point' ? [it.coords] : it.coords;
+      ctx.fillStyle = p._color || '#d32f2f'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
+      pts.forEach(c => { const q = P(c); ctx.beginPath(); ctx.arc(q[0], q[1], 4, 0, 7); ctx.fill(); ctx.stroke(); });
+    }
+  });
+  if (z < lz || labMode === 'none') return;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  list.forEach(i => {
+    const it = items[i], p = it.p; if (!it.lab) return;
+    const t1 = labMode === 'tk_k_lo' ? [p.tk, p.khoanh, p.lo].filter(v => v != null && v !== '').join('.') : (p.lo != null ? String(p.lo) : '');
+    if (!t1) return;
+    const t2 = labMode === 'lo_ldlr' && p.ldlr ? String(p.ldlr) : '';
+    const q = P(it.lab), fs = z >= 17 ? 13 : z >= 16 ? 12 : 11;
+    ctx.font = `bold ${fs}px system-ui, Arial, sans-serif`;
+    ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 3; ctx.fillStyle = '#000';
+    const y1 = t2 ? q[1] - fs * 0.55 : q[1];
+    ctx.strokeText(t1, q[0], y1); ctx.fillText(t1, q[0], y1);
+    if (t2) { ctx.font = `${fs - 1}px system-ui, Arial, sans-serif`; ctx.strokeText(t2, q[0], q[1] + fs * 0.55); ctx.fillText(t2, q[0], q[1] + fs * 0.55); }
+  });
+}
+$('#xMbt').onclick = async () => {
+  const L0 = S.cur; if (!L0) return;
+  const zmin = +$('#zmin').value, zmax = +$('#zmax').value, fop = +$('#fop').value, lz = +$('#lz').value;
+  if (zmin > zmax) return alert('Zoom nhỏ nhất phải ≤ zoom lớn nhất.');
+  estimate();
+  if (L0._est > 60000) return alert('Số ô ảnh quá lớn (' + L0._est + '). Hãy giảm "Zoom lớn nhất" trong Tuỳ chọn MBTiles.');
+  const btns = document.querySelectorAll('.exp .btn'); btns.forEach(b => b.disabled = true);
+  try {
+    const items = prepTiles(L0);
+    let x0 = 1, y0 = 1, x1 = 0, y1 = 0; items.forEach(it => { x0 = Math.min(x0, it.bb[0]); y0 = Math.min(y0, it.bb[1]); x1 = Math.max(x1, it.bb[2]); y1 = Math.max(y1, it.bb[3]); });
+    const lon = x => x * 360 - 180, lat = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI;
+    const bounds = [lon(x0), lat(y1), lon(x1), lat(y0)].map(v => +v.toFixed(6));
+    const db = await MBT.create({ name: L0.name, type: 'overlay', version: '1.1', format: 'png', minzoom: zmin, maxzoom: zmax, bounds: bounds.join(','), center: [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2, Math.min(zmax, 14)].map(v => +(+v).toFixed(6)).join(','), description: 'Bản đồ hiện trạng chuyển từ MapInfo – LN DaTeh GPS', attribution: 'Công ty TNHH MTV Lâm nghiệp Đạ Tẻh' });
+    const st = db.prepare('INSERT OR REPLACE INTO tiles VALUES (?,?,?,?)');
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256; const ctx = cv.getContext('2d');
+    let done = 0, total = 0; const jobs = [];
+    for (let z = zmin; z <= zmax; z++) { const idx = tileIndex(items, z, lz); total += idx.size; jobs.push([z, idx]); }
+    prog(0);
+    for (const [z, idx] of jobs) {
+      for (const [k, list] of idx) {
+        const [x, y] = k.split(',').map(Number);
+        ctx.clearRect(0, 0, 256, 256);
+        drawTile(ctx, items, list, z, x, y, fop, lz, L0.labMode);
+        const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+        st.run([z, x, 2 ** z - 1 - y, new Uint8Array(await blob.arrayBuffer())]);
+        if (++done % 50 === 0) { prog(done / total); log(`Đang vẽ ô ảnh ${done.toLocaleString('vi-VN')}/${total.toLocaleString('vi-VN')} (zoom ${z})…`); await new Promise(r => setTimeout(r)); }
+      }
+    }
+    st.free();
+    const out = db.export(); db.close();
+    download(out, outName(L0) + '.mbtiles', 'application/x-sqlite3');
+    log(`✔ Đã xuất ${outName(L0)}.mbtiles (${total.toLocaleString('vi-VN')} ô, ${fmt(out.length / 1048576, 1)} MB, zoom ${zmin}–${zmax}).`);
+  } catch (e) { console.error(e); log('✖ Lỗi tạo MBTiles: ' + e.message); }
+  prog(null); btns.forEach(b => b.disabled = false);
+};
+</script>
+</body>
+</html>

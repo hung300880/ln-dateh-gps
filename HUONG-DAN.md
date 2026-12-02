@@ -12,6 +12,8 @@
 |---|---|
 | `index.html` | Ứng dụng di động |
 | `mbtiles-tool.html` | Công cụ biên tập MBTiles chạy trên máy tính |
+| `mapinfo-tool.html` | Công cụ chuyển MapInfo (TAB/MIF) → GeoJSON/KML/MBTiles, giữ màu hiện trạng |
+| `js/mapinfo.js` | Bộ đọc file MapInfo TAB/MIF viết bằng JavaScript |
 | `js/crs.js` | Hệ tọa độ VN2000: 63 tỉnh (kinh tuyến trục theo TT 973/2001/TT-TCĐC), múi 3°, UTM 48/49 |
 | `js/app.js` | Toàn bộ chức năng của ứng dụng |
 | `vendor/` | Thư viện kèm sẵn (Leaflet, proj4, sql.js, SheetJS, QR…), không cần Internet |
@@ -64,6 +66,23 @@
   - Nhận dữ liệu ở cả WGS84 và VN2000; công cụ tự chuyển hệ.
   - Quy trình: trong QGIS, xuất shapefile ra GeoJSON → tạo MBTiles bằng công cụ này → chép file sang điện thoại → mở trong ứng dụng.
 - **Tải nền → MBTiles raster**: đóng gói bản đồ nền của khu vực thành 1 file để chép sang nhiều máy.
+
+## 4b. Công cụ chuyển đổi MapInfo trên máy tính (`mapinfo-tool.html`)
+
+Địa chỉ: https://hung300880.github.io/ln-dateh-gps/mapinfo-tool.html (mở bằng Chrome/Edge trên máy tính).
+
+- **Đầu vào**: lớp bản đồ MapInfo dạng **.TAB** (chọn đủ .TAB .MAP .DAT .ID) hoặc **.MIF/.MID**. Chọn được nhiều lớp cùng lúc, hoặc chọn cả thư mục.
+- **Giữ nguyên**: màu tô hiện trạng (Brush), màu và độ dày nét viền (Pen), toàn bộ thuộc tính (tiểu khu, khoảnh, lô, hiện trạng, diện tích…).
+- **Tự nhận hệ tọa độ** ghi trong file (VN2000 múi 3°/6°, UTM, kinh/vĩ độ). File không ghi hệ tọa độ thì mặc định VN2000 Lâm Đồng KTT 107°45′; có thể chọn lại.
+- **Chữ TCVN3 (font .VnTime)** được nhận ra và chuyển sang Unicode.
+- **Chọn trường**: tiểu khu / khoảnh / lô / hiện trạng / diện tích. Công cụ tự đoán; nếu file đặt tên trường khác thì chọn lại để ứng dụng hiện nhãn và tìm lô đúng.
+- **Đổi màu** từng loại hiện trạng ngay trong bảng chú giải (nếu cần).
+- **Xuất**:
+  - **GeoJSON** (khuyến nghị): nạp vào ứng dụng bằng 🗺️ → *Nạp file GeoJSON / KML / GPX làm lớp tham chiếu*.
+  - **KML**: mở trên Google Earth; nạp được vào ứng dụng.
+  - **MBTiles**: ảnh bản đồ hiện trạng có màu và nhãn lô, dùng cho lớp rất lớn; nạp bằng 🗺️ → *Mở file MBTiles*.
+- Dữ liệu chỉ xử lý trong máy tính đang dùng, **không tải lên Internet**.
+- Chưa hỗ trợ: đối tượng chữ (Text), cung tròn (Arc), bảng MapInfo dạng liên kết/Seamless. Gặp các loại này thì mở trong MapInfo, *Save Copy As* hoặc xuất MIF/MID rồi chuyển lại.
 
 ## 5. Giới hạn hiện tại và hướng nâng cấp
 
