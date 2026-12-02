@@ -81,6 +81,7 @@
   - **GeoJSON** (khuyến nghị): nạp vào ứng dụng bằng 🗺️ → *Nạp file GeoJSON / KML / GPX làm lớp tham chiếu*.
   - **KML**: mở trên Google Earth; nạp được vào ứng dụng.
   - **MBTiles**: ảnh bản đồ hiện trạng có màu và nhãn lô, dùng cho lớp rất lớn; nạp bằng 🗺️ → *Mở file MBTiles*.
+- **Chiều ngược lại – GeoJSON / KML / GPX → MapInfo (MIF/MID)**: nạp file xuất từ ứng dụng trên điện thoại, chọn hệ tọa độ (mặc định VN2000 Lâm Đồng) và bảng mã (TCVN3 cho MapInfo 7–16, UTF-8 cho MapInfo Pro 2019+, hoặc không dấu), bấm **⬇ MapInfo (MIF/MID)**. Trong MapInfo: *Table → Import…* → chọn file .MIF → lưu thành .TAB. Giữ màu, thuộc tính; tự tính diện tích (`dt_ha`) và chiều dài (`dai_m`).
 - Dữ liệu chỉ xử lý trong máy tính đang dùng, **không tải lên Internet**.
 - Chưa hỗ trợ: đối tượng chữ (Text), cung tròn (Arc), bảng MapInfo dạng liên kết/Seamless. Gặp các loại này thì mở trong MapInfo, *Save Copy As* hoặc xuất MIF/MID rồi chuyển lại.
 

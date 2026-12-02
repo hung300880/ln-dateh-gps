@@ -58,15 +58,15 @@ footer { font-size:11.5px; color:var(--mut); margin-top:18px; line-height:1.5; }
 </style>
 </head>
 <body>
-<header><h1>🗂️ Chuyển đổi bản đồ MapInfo → GeoJSON / KML / MBTiles — LN DaTeh GPS <span style="font-weight:400;font-size:12px;opacity:.85">© 2026 Trần Trọng Hùng – Giám đốc · Đơn vị sử dụng: Công ty TNHH MTV Lâm nghiệp Đạ Tẻh</span></h1><button id="instBtn" class="btn" hidden style="background:#fff;color:#1b5e20;border-color:#fff;font-weight:600;padding:6px 12px">⬇ Cài đặt ứng dụng</button><a href="mbtiles-tool.html">Công cụ MBTiles</a><a href="index.html">Mở ứng dụng ›</a></header>
+<header><h1>🗂️ Chuyển đổi bản đồ MapInfo ⇄ GeoJSON / KML / MBTiles — LN DaTeh GPS <span style="font-weight:400;font-size:12px;opacity:.85">© 2026 Trần Trọng Hùng – Giám đốc · Đơn vị sử dụng: Công ty TNHH MTV Lâm nghiệp Đạ Tẻh</span></h1><button id="instBtn" class="btn" hidden style="background:#fff;color:#1b5e20;border-color:#fff;font-weight:600;padding:6px 12px">⬇ Cài đặt ứng dụng</button><a href="mbtiles-tool.html">Công cụ MBTiles</a><a href="index.html">Mở ứng dụng ›</a></header>
 <main>
 <aside>
-  <div class="note">Chuyển file bản đồ MapInfo (<b>.TAB</b> kèm .MAP .DAT .ID, hoặc <b>.MIF</b> kèm .MID) sang định dạng nạp vào ứng dụng LN DaTeh GPS. Công cụ <b>giữ nguyên màu tô hiện trạng</b> của MapInfo và các trường <b>tiểu khu, khoảnh, lô</b>.<br>🔒 Dữ liệu chỉ xử lý trên máy này, <b>không tải lên Internet</b>.</div>
+  <div class="note">Chuyển file bản đồ MapInfo (<b>.TAB</b> kèm .MAP .DAT .ID, hoặc <b>.MIF</b> kèm .MID) sang định dạng nạp vào ứng dụng LN DaTeh GPS, giữ nguyên <b>màu tô hiện trạng</b> và các trường <b>tiểu khu, khoảnh, lô</b>. Chiều ngược lại: file <b>GeoJSON / KML / GPX</b> đo vẽ trên điện thoại → <b>MapInfo (MIF/MID)</b> để biên tập.<br>🔒 Dữ liệu chỉ xử lý trên máy này, <b>không tải lên Internet</b>.</div>
 
   <h3>① Chọn file MapInfo</h3>
-  <div class="drop" id="drop">Kéo-thả <b>tất cả các file</b> của lớp bản đồ vào đây<br>(.TAB .MAP .DAT .ID .IND hoặc .MIF .MID)<br>hoặc bấm để chọn — chọn được nhiều lớp cùng lúc</div>
+  <div class="drop" id="drop">Kéo-thả <b>tất cả các file</b> của lớp bản đồ vào đây<br>MapInfo: .TAB .MAP .DAT .ID hoặc .MIF .MID<br>File từ LN DaTeh GPS: .GeoJSON .KML .GPX<br>hoặc bấm để chọn — chọn được nhiều lớp cùng lúc</div>
   <div class="row" style="margin-top:6px"><button class="btn" id="pickDir">📁 Chọn cả thư mục</button><button class="btn" id="clearAll">🗑 Xoá danh sách</button></div>
-  <input type="file" id="fi" multiple accept=".tab,.map,.dat,.id,.ind,.mif,.mid,.dbf,.TAB,.MAP,.DAT,.ID,.IND,.MIF,.MID,.DBF" hidden>
+  <input type="file" id="fi" multiple accept=".tab,.map,.dat,.id,.ind,.mif,.mid,.dbf,.TAB,.MAP,.DAT,.ID,.IND,.MIF,.MID,.DBF,.geojson,.json,.kml,.gpx" hidden>
   <input type="file" id="fd" webkitdirectory hidden>
   <div id="layers"></div>
 
@@ -97,6 +97,11 @@ footer { font-size:11.5px; color:var(--mut); margin-top:18px; line-height:1.5; }
       <button class="btn p" id="xKml">⬇ KML</button>
       <button class="btn p" id="xMbt">⬇ MBTiles</button>
     </div>
+    <div class="exp"><button class="btn p" id="xMif" style="flex:1 1 100%">⬇ MapInfo (MIF/MID) – để biên tập trên MapInfo</button></div>
+    <div class="grid2">
+      <div><label>Hệ tọa độ file MapInfo</label><select id="mifCrs"></select></div>
+      <div><label>Bảng mã chữ tiếng Việt</label><select id="mifCs"><option value="tcvn3">TCVN3 (font .VnTime) – MapInfo 7–16</option><option value="utf8">Unicode UTF-8 – MapInfo Pro 2019 trở lên</option><option value="ascii">Không dấu</option></select></div>
+    </div>
     <details style="margin-top:8px"><summary class="mut" style="cursor:pointer">Tuỳ chọn MBTiles (ảnh bản đồ hiện trạng)</summary>
       <div class="grid2">
         <div><label>Zoom nhỏ nhất</label><select id="zmin"></select></div>
@@ -112,10 +117,11 @@ footer { font-size:11.5px; color:var(--mut); margin-top:18px; line-height:1.5; }
     <div class="note" style="margin-top:14px"><b>Nên dùng định dạng nào?</b><br>
       • <b>GeoJSON</b> (khuyến nghị): nạp vào ứng dụng bằng ☰ Menu → <i>Nhập file</i>. Có đủ màu, nhãn lô, chạm vào lô xem thuộc tính, tìm lô, bật/tắt từng loại hiện trạng.<br>
       • <b>KML</b>: mở được trên Google Earth, Google My Maps và nạp vào ứng dụng (giữ màu và thuộc tính).<br>
-      • <b>MBTiles</b>: bản đồ hiện trạng dạng ảnh, nhẹ khi lớp rất lớn (hàng chục nghìn lô), xem offline; không tra được thuộc tính.</div>
+      • <b>MBTiles</b>: bản đồ hiện trạng dạng ảnh, nhẹ khi lớp rất lớn (hàng chục nghìn lô), xem offline; không tra được thuộc tính.<br>
+      • <b>MapInfo (MIF/MID)</b>: đưa điểm, đường, vùng đo vẽ ngoài hiện trường vào MapInfo để biên tập. Trong MapInfo: <i>Table → Import…</i> → chọn file <b>.MIF</b> → <i>Open</i> → lưu thành .TAB. Giữ hệ tọa độ VN2000, màu và thuộc tính.</div>
   </div>
 
-  <footer>Bộ đọc MapInfo viết riêng cho LN DaTeh GPS, đã đối chiếu kết quả với thư viện GDAL. Hỗ trợ: vùng (kể cả vùng nhiều mảnh, có lỗ), đường, điểm, chữ nhật, elip; MapInfo 7.x–16.x (file .TAB dạng NATIVE/DBF) và MIF/MID. Không hỗ trợ: đối tượng chữ (Text), cung tròn, ảnh raster.</footer>
+  <footer>Bộ đọc MapInfo viết riêng cho LN DaTeh GPS, đã đối chiếu kết quả với thư viện GDAL. Hỗ trợ: vùng (kể cả vùng nhiều mảnh, có lỗ), đường, điểm, chữ nhật, elip; MapInfo 7.x–16.x (file .TAB dạng NATIVE/DBF) và MIF/MID. Không hỗ trợ: đối tượng chữ (Text), cung tròn, ảnh raster. Xuất MIF/MID: đã kiểm tra đọc lại bằng GDAL.</footer>
 </aside>
 <div id="map"></div>
 </main>
@@ -123,6 +129,7 @@ footer { font-size:11.5px; color:var(--mut); margin-top:18px; line-height:1.5; }
 <script src="vendor/leaflet.js"></script>
 <script src="vendor/proj4.js"></script>
 <script src="vendor/sql-wasm.js"></script>
+<script src="vendor/togeojson.umd.js"></script>
 <script src="js/crs.js"></script>
 <script src="js/mapinfo.js"></script>
 <script src="js/mbtiles.js"></script>
@@ -134,6 +141,7 @@ const fmt = (v, d = 2) => (+v).toLocaleString('vi-VN', { minimumFractionDigits: 
 
 // Màu mặc định khi file không có màu tô (theo mã hiện trạng đang dùng tại Công ty)
 const KNOWN = { DTK: '#d0d0d0', HG: '#ff80ff', TXB: '#00ff00', TXG: '#00e000', TXN: '#b0ffb0', TXP: '#66cc66', TXK: '#80d080', RTG: '#ff9933', RTN: '#ffcc99', NN: '#ffff99', MN: '#66ccff', DT: '#d0d0d0', DKH: '#e0e0e0' };
+const LOAI_COLOR = { 'Điểm': '#1e88e5', 'Đường': '#ef6c00', 'Vùng': '#2e7d32', 'Điểm mốc': '#c62828', 'Điểm kiểm tra': '#d81b60', 'Tracklog': '#7b1fa2', 'Dữ liệu nhập': '#455a64' };
 const PALETTE = ['#e6194b', '#3cb44b', '#ffe119', '#4363d8', '#f58231', '#911eb4', '#46f0f0', '#f032e6', '#bcf60c', '#fabebe', '#008080', '#e6beff', '#9a6324', '#fffac8', '#800000', '#aaffc3', '#808000', '#ffd8b1', '#000075', '#808080'];
 const FIELD_RX = {
   tk: /^(tk|tieu_?khu|tieukhu|ma_?tk|matk|so_?tk|sotk|tiểu khu|tiểu_khu)$/i,
@@ -171,6 +179,27 @@ $('#clearAll').onclick = () => { S.layers.forEach(l => l.lf && map.removeLayer(l
 ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
 drop.addEventListener('drop', e => addFiles([...e.dataTransfer.files]));
 
+function addVectorLayer(base, fname, txt) {
+  let gj;
+  if (/\.kml$/i.test(fname)) gj = toGeoJSON.kml(new DOMParser().parseFromString(txt, 'text/xml'));
+  else if (/\.gpx$/i.test(fname)) gj = toGeoJSON.gpx(new DOMParser().parseFromString(txt, 'text/xml'));
+  else gj = JSON.parse(txt);
+  const list = gj.type === 'FeatureCollection' ? gj.features : gj.type === 'Feature' ? [gj] : [{ type: 'Feature', properties: {}, geometry: gj }];
+  const fieldSet = [], features = [];
+  const flatGeoms = g => g.type === 'GeometryCollection' ? g.geometries.flatMap(flatGeoms) : [g];
+  list.forEach(ft => {
+    if (!ft || !ft.geometry) return;
+    const p = {}, src = ft.properties || {};
+    Object.keys(src).forEach(k => { const v = src[k]; if (v === null || typeof v === 'object' || /^(styleUrl|styleHash|styleMapHash|stroke-opacity|fill-opacity|icon|icon-opacity|icon-scale|icon-color|label-color|label-scale|label-opacity)$/.test(k)) return; p[k] = v; if (k[0] !== '_' && !fieldSet.includes(k)) fieldSet.push(k); });
+    const style = { fill: src._fill || src.fill, stroke: src._stroke || src.stroke, weight: src._weight || src['stroke-width'], color: src._color || src['marker-color'] };
+    flatGeoms(ft.geometry).forEach(g => features.push({ props: Object.assign({}, p), geometry: g, style }));
+  });
+  const src = { fields: fieldSet.map(n => ({ name: n })), features, crs: { proj4: '+proj=longlat +datum=WGS84 +no_defs', label: 'WGS84 – Kinh/Vĩ độ (' + fname.split('.').pop().toUpperCase() + ')', projected: false }, warnings: [], total: features.length };
+  const L0 = { id: ++uid, name: base, src, crsSel: 'auto', tcvn: false, map: {}, colors: {}, labMode: 'none', vector: true };
+  Object.keys(FIELD_RX).forEach(k2 => { L0.map[k2] = fieldSet.find(f => FIELD_RX[k2].test(f)) || ''; });
+  if (L0.map.lo) L0.labMode = 'lo_ldlr';
+  S.layers.push(L0); build(L0); select(L0);
+}
 async function addFiles(files) {
   const groups = {};
   files.forEach(f => {
@@ -179,8 +208,13 @@ async function addFiles(files) {
     const key = (dir + '/' + m[1]).toLowerCase();
     (groups[key] = groups[key] || { base: m[1], files: {} }).files[f.name] = f;
   });
+  // File GeoJSON / KML / GPX (xuất từ LN DaTeh GPS hoặc nguồn khác): mỗi file là một lớp
+  for (const f of files.filter(f => /\.(geojson|json|kml|gpx)$/i.test(f.name))) {
+    try { addVectorLayer(f.name.replace(/\.[^.]+$/, ''), f.name, await f.text()); log('✔ Đã đọc ' + f.name); }
+    catch (e) { console.error(e); log('✖ ' + f.name + ': ' + e.message); }
+  }
   const keys = Object.keys(groups).filter(k => Object.keys(groups[k].files).some(n => /\.(tab|mif)$/i.test(n)));
-  if (!keys.length) { log('⚠ Không thấy file .TAB hoặc .MIF trong các file đã chọn.'); return; }
+  if (!keys.length) { if (!files.some(f => /\.(geojson|json|kml|gpx)$/i.test(f.name))) log('⚠ Không thấy file .TAB, .MIF, .GeoJSON, .KML hoặc .GPX trong các file đã chọn.'); renderList(); return; }
   for (const k of keys) {
     const g = groups[k];
     log('Đang đọc ' + g.base + '…');
@@ -250,13 +284,13 @@ function build(L0) {
     const c = classes[key] || (classes[key] = { n: 0, ha: 0, src: f.style.fill && !f.style.noFill ? f.style.fill : null });
     c.n++; c.ha += +(p[m.dt] != null ? p[m.dt] : p.dt_tinh_ha) || 0;
     let fill = f.style.fill && !f.style.noFill ? f.style.fill : null;
-    if (!fill) { const code = String(p.ldlr || '').toUpperCase(); fill = KNOWN[code] || (c.auto || (c.auto = PALETTE[pi++ % PALETTE.length])); }
+    if (!fill) { const code = String(p.ldlr || '').toUpperCase(); fill = KNOWN[code] || LOAI_COLOR[p.loai] || (c.auto || (c.auto = PALETTE[pi++ % PALETTE.length])); }
     if (L0.colors[key]) fill = L0.colors[key];
     c.fill = c.fill || fill;
     if (/Polygon/.test(g.type)) p._fill = fill;
     p._stroke = f.style.stroke || (/Line/.test(g.type) ? fill : '#000000');
     p._weight = f.style.weight || 1;
-    if (g.type === 'Point' && f.style.color) p._color = f.style.color;
+    if (/Point/.test(g.type)) { const pc = f.style.color || LOAI_COLOR[p.loai]; if (pc) p._color = pc; }
     return { type: 'Feature', properties: p, geometry: { type: g.type, coordinates: tr ? mapC(g.coordinates, T) : g.coordinates }, _key: key };
   });
   L0.classes = classes;
@@ -267,6 +301,7 @@ function classKey(L0, p, f) {
   const v = p.ldlr != null ? p.ldlr : (L0.map.ldlr ? p[L0.map.ldlr] : null);
   if (v != null && v !== '') return String(v);
   if (f && f.style.fill && !f.style.noFill) return f.style.fill;
+  if (p.loai) return String(p.loai);
   return '(không có mã)';
 }
 
@@ -405,6 +440,27 @@ $('#xKml').onclick = () => {
   const kml = `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${esc(L0.name)}</name><description>Chuyển từ MapInfo bằng LN DaTeh GPS – Công ty TNHH MTV Lâm nghiệp Đạ Tẻh</description>${Object.values(styles).join('')}\n${pm.join('\n')}\n</Document></kml>`;
   download(kml, outName(L0) + '.kml', 'application/vnd.google-earth.kml+xml');
   log('✔ Đã xuất ' + outName(L0) + '.kml');
+};
+
+// ---------- MapInfo MIF/MID ----------
+$('#mifCrs').innerHTML = CRS.LIST.filter(c => !c.dms).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+$('#mifCrs').value = CRS.DEFAULT;
+$('#xMif').onclick = async () => {
+  const L0 = S.cur; if (!L0) return;
+  const name = outName(L0), cs = $('#mifCs').value;
+  const fc = cleanFC(L0); fc.features = fc.features.map(f => { const p = Object.assign({}, f.properties); delete p.dt_tinh_ha; return { type: 'Feature', properties: p, geometry: f.geometry }; }); // diện tích tính lại ghi ở trường dt_ha
+  const r = MapInfo.writeMIF(fc, { proj: CRS.BY[$('#mifCrs').value].def, charset: cs });
+  const files = [{ name: name + '.MIF', data: r.mif }, { name: name + '.MID', data: r.mid }];
+  let how = '';
+  if (window.showDirectoryPicker) {
+    try {
+      const dir = await window.showDirectoryPicker({ id: 'mif-out', mode: 'readwrite' });
+      for (const f of files) { const h = await dir.getFileHandle(f.name, { create: true }); const w = await h.createWritable(); await w.write(f.data); await w.close(); }
+      how = 'vào thư mục "' + dir.name + '"';
+    } catch (e) { if (e.name === 'AbortError') return; console.warn(e); }
+  }
+  if (!how) { download(await MapInfo.zip(files).arrayBuffer(), name + '_MapInfo.zip', 'application/zip'); how = 'trong file ' + name + '_MapInfo.zip (giải nén trước khi mở)'; }
+  log(`✔ Đã lưu ${name}.MIF + ${name}.MID ${how}: ${r.count} đối tượng, ${r.fields.length} trường, hệ ${CRS.BY[$('#mifCrs').value].name}.\nTrong MapInfo: Table → Import… → chọn ${name}.MIF → Open → lưu thành .TAB.`);
 };
 
 // ---------- MBTiles ảnh (raster PNG) ----------

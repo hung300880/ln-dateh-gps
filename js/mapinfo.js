@@ -462,6 +462,160 @@
     return { fields, features, crs, charset, warnings: [...warn], total: n };
   }
 
-  root.MapInfo = { tcvn3, looksTCVN3, readTABSet, readMIF, parseTAB, buildCRS, ringsToPolygons, ringArea, makeDecoder, VN2000_TOWGS84 };
+  // =====================================================================
+  // ---------- GHI file MapInfo MIF/MID (từ GeoJSON WGS84) ----------
+  // =====================================================================
+  const TCVN3_REV = {}; Object.keys(TCVN3).forEach(b => { TCVN3_REV[TCVN3[b]] = +b; });
+  const stripVN = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
+  // Mã hoá chuỗi thành byte theo bảng mã chọn
+  function encoder(charset) {
+    if (charset === 'utf8') { const te = new TextEncoder(); return s => te.encode(s); }
+    return s => {
+      s = String(s).normalize('NFC'); const out = [];
+      for (const ch of s) {
+        const c = ch.codePointAt(0);
+        if (c < 0x80) { out.push(c); continue; }
+        if (charset === 'tcvn3') {
+          let b = TCVN3_REV[ch];
+          if (b == null) { const lo = ch.toLowerCase(); if (lo !== ch && TCVN3_REV[lo] != null && !'ăâêôơưđ'.includes(lo)) b = TCVN3_REV[lo]; } // TCVN3 không có chữ hoa có dấu thanh
+          if (b != null) { out.push(b); continue; }
+        }
+        const a = stripVN(ch); for (const x of a) { const k = x.codePointAt(0); out.push(k < 0x80 ? k : 0x3f); }
+      }
+      return Uint8Array.from(out);
+    };
+  }
+  // Dòng CoordSys MapInfo từ chuỗi proj4
+  function mifCoordSys(def) {
+    const g = k => { const m = def.match(new RegExp('\\+' + k + '=([^ ]+)')); return m ? m[1] : null; };
+    const tw = g('towgs84');
+    const vn = tw && Math.abs(parseFloat(tw) + 191.904) < 0.5;
+    const datum = vn ? '9999, 28, -191.90441429, -39.30318279, -111.45032835, 0.00928836, -0.01975479, 0.00427372, 0.252906278, 0' : '104';
+    if (/\+proj=longlat/.test(def)) return { line: 'CoordSys Earth Projection 1, ' + datum, geo: true };
+    let lon0, k, fe = +(g('x_0') || 0), fn = +(g('y_0') || 0), lat0 = +(g('lat_0') || 0);
+    if (/\+proj=utm/.test(def)) { const z = +g('zone'); lon0 = z * 6 - 183; k = 0.9996; fe = 500000; fn = /\+south/.test(def) ? 10000000 : 0; }
+    else { lon0 = +g('lon_0'); k = +(g('k') || g('k_0') || 1); }
+    return { line: `CoordSys Earth Projection 8, ${datum}, "m", ${lon0}, ${lat0}, ${k}, ${fe}, ${fn} Bounds (-1000000, -1000000) (3000000, 4000000)`, geo: false };
+  }
+  // Tên trường hợp lệ MapInfo: không dấu, chữ/số/_ , ≤ 31 ký tự, không bắt đầu bằng số, không trùng
+  function fieldNames(keys) {
+    const used = new Set(), out = {};
+    keys.forEach(k => {
+      let n = stripVN(String(k)).replace(/[^A-Za-z0-9_]+/g, '_').replace(/^_+|_+$/g, '') || 'truong';
+      if (/^[0-9]/.test(n)) n = 'f_' + n;
+      n = n.slice(0, 31); let b = n, i = 2;
+      while (used.has(n.toLowerCase())) { const sfx = '_' + i++; n = b.slice(0, 31 - sfx.length) + sfx; }
+      used.add(n.toLowerCase()); out[k] = n;
+    });
+    return out;
+  }
+  // màu theo loại đối tượng của LN DaTeh GPS
+  const LOAI_COLOR = { 'Điểm': '#1e88e5', 'Đường': '#ef6c00', 'Vùng': '#2e7d32', 'Điểm mốc': '#c62828', 'Điểm kiểm tra': '#d81b60', 'Tracklog': '#7b1fa2', 'Dữ liệu nhập': '#455a64' };
+  const hexInt = h => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h || '')); return m ? parseInt(m[1], 16) : null; };
+
+  // fc: FeatureCollection WGS84; opts: { proj: chuỗi proj4 đích (dùng proj4 toàn cục), charset: 'tcvn3'|'utf8'|'ascii', proj4: hàm proj4 }
+  function writeMIF(fc, opts) {
+    const P4 = opts.proj4 || root.proj4;
+    const cs = mifCoordSys(opts.proj);
+    const tr = P4('WGS84', opts.proj);
+    const dec = cs.geo ? 8 : 3;
+    const enc = encoder(opts.charset);
+    const fmt = v => { const s = (+v).toFixed(dec); return s.replace(/\.?0+$/, '') || '0'; };
+    const T = c => { const q = tr.forward([c[0], c[1]]); return fmt(q[0]) + ' ' + fmt(q[1]); };
+    const feats = (fc.features || []).filter(f => f && f.geometry);
+    // Cột thuộc tính: bỏ trường nội bộ (_…) và giá trị dạng đối tượng
+    const keys = [];
+    feats.forEach(f => Object.keys(f.properties || {}).forEach(k => {
+      const v = f.properties[k];
+      if (k[0] === '_' || (v !== null && typeof v === 'object') || keys.includes(k)) return;
+      keys.push(k);
+    }));
+    const extra = { dt_ha: 'Diện tích (ha) tính lại', dai_m: 'Chiều dài (m) tính lại' };
+    const names = fieldNames(keys.concat(Object.keys(extra).filter(k => !keys.includes(k))));
+    const allKeys = Object.keys(names);
+    const types = {};
+    allKeys.forEach(k => {
+      if (extra[k] && !keys.includes(k)) { types[k] = 'Float'; return; }
+      let allNum = true, allInt = true, any = false, maxLen = 1;
+      feats.forEach(f => {
+        const v = (f.properties || {})[k];
+        if (v === null || v === undefined || v === '') return;
+        any = true;
+        if (typeof v === 'number' && isFinite(v)) { if (!Number.isInteger(v) || Math.abs(v) > 2147483647) allInt = false; }
+        else allNum = false;
+        maxLen = Math.max(maxLen, enc(String(v)).length);
+      });
+      types[k] = any && allNum ? (allInt ? 'Integer' : 'Float') : 'Char(' + Math.min(254, Math.max(10, maxLen)) + ')';
+    });
+    // Diện tích, chiều dài tính theo hệ phẳng đích (nếu đích là kinh/vĩ độ thì dùng VN2000 Lâm Đồng)
+    const planar = cs.geo ? P4('WGS84', '+proj=tmerc +lat_0=0 +lon_0=107.75 +k=0.9999 +x_0=500000 +y_0=0 +ellps=WGS84 +towgs84=' + VN2000_TOWGS84 + ' +units=m +no_defs') : tr;
+    const PL = r => r.map(c => planar.forward([c[0], c[1]]));
+    const lenOf = r => { const p = PL(r); let s = 0; for (let i = 1; i < p.length; i++) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return s; };
+
+    const L = [], M = [];
+    L.push('Version 300', 'Charset "' + (opts.charset === 'utf8' ? 'UTF-8' : 'WindowsLatin1') + '"', 'Delimiter ","', cs.line, 'Columns ' + allKeys.length);
+    allKeys.forEach(k => L.push('  ' + names[k] + ' ' + types[k]));
+    L.push('Data', '');
+    const openRing = r => (r.length > 1 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1]) ? r.slice(0, -1) : r;
+    feats.forEach(f => {
+      const g = f.geometry, p = f.properties || {};
+      const kc = hexInt(LOAI_COLOR[p.loai]);
+      const fill = hexInt(p._fill || p.fill), stroke = hexInt(p._stroke || p.stroke) ?? kc, col = hexInt(p._color || p['marker-color']) ?? kc;
+      const w = Math.max(1, Math.min(7, Math.round(p._weight || p['stroke-width'] || 2)));
+      const calc = {};
+      const pen = c => `    Pen (${w},2,${c})`;
+      switch (g.type) {
+        case 'Point': L.push('Point ' + T(g.coordinates), `    Symbol (35,${col != null ? col : 16711680},12)`); break;
+        case 'MultiPoint': L.push('Multipoint ' + g.coordinates.length); g.coordinates.forEach(c => L.push(T(c))); L.push(`    Symbol (35,${col != null ? col : 16711680},12)`); break;
+        case 'LineString': L.push('Pline ' + g.coordinates.length); g.coordinates.forEach(c => L.push(T(c))); L.push(pen(stroke != null ? stroke : 16711680)); calc.dai_m = lenOf(g.coordinates); break;
+        case 'MultiLineString': L.push('Pline Multiple ' + g.coordinates.length); g.coordinates.forEach(l => { L.push('  ' + l.length); l.forEach(c => L.push(T(c))); }); L.push(pen(stroke != null ? stroke : 16711680)); calc.dai_m = g.coordinates.reduce((s, l) => s + lenOf(l), 0); break;
+        case 'Polygon': case 'MultiPolygon': {
+          const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+          const rings = polys.flat();
+          L.push('Region ' + rings.length);
+          rings.forEach(r => { const o = openRing(r); L.push('  ' + o.length); o.forEach(c => L.push(T(c))); });
+          L.push(pen(stroke != null ? stroke : (fill != null ? 0 : 16711680)), fill != null ? `    Brush (2,${fill},16777215)` : '    Brush (1,0,16777215)');
+          let a = 0; polys.forEach(pl => pl.forEach((r, i) => { const v = Math.abs(ringArea(PL(r))); a += i ? -v : v; }));
+          calc.dt_ha = a / 10000; break;
+        }
+        default: L.push('none');
+      }
+      const vals = allKeys.map(k => {
+        let v = extra[k] && !keys.includes(k) ? calc[k] : p[k];
+        if (k === 'dt_ha' && v == null) v = calc.dt_ha;
+        if (v === null || v === undefined || v === '') return types[k].startsWith('Char') ? '""' : '';
+        if (types[k] === 'Integer') return String(Math.round(v));
+        if (types[k] === 'Float') return String(+(+v).toFixed(k === 'dt_ha' ? 4 : 6));
+        return '"' + String(v).replace(/[\r\n]+/g, ' ').replace(/"/g, '""') + '"';
+      });
+      M.push(vals.join(','));
+    });
+    const join = (arr) => { const parts = arr.map(s => enc(s + '\r\n')); const n = parts.reduce((s, x) => s + x.length, 0); const u = new Uint8Array(n); let o = 0; parts.forEach(x => { u.set(x, o); o += x.length; }); return u; };
+    return { mif: join(L), mid: join(M), fields: allKeys.map(k => ({ src: k, name: names[k], type: types[k] })), count: feats.length };
+  }
+
+  // Gói nhiều file thành .zip (không nén) để tải về 1 lần
+  function zip(files) { // files: [{name, data:Uint8Array}]
+    const crcT = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; }
+    const crc = d => { let c = 0xFFFFFFFF; for (let i = 0; i < d.length; i++) c = crcT[(c ^ d[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+    const te = new TextEncoder(), chunks = [], cen = []; let off = 0;
+    const now = new Date(), dt = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)), dd = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate());
+    files.forEach(f => {
+      const nm = te.encode(f.name), c = crc(f.data), h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint16(10, dt, true); h.setUint16(12, dd, true);
+      h.setUint32(14, c, true); h.setUint32(18, f.data.length, true); h.setUint32(22, f.data.length, true); h.setUint16(26, nm.length, true); h.setUint16(28, 0, true);
+      chunks.push(new Uint8Array(h.buffer), nm, f.data);
+      const e = new DataView(new ArrayBuffer(46));
+      e.setUint32(0, 0x02014b50, true); e.setUint16(4, 20, true); e.setUint16(6, 20, true); e.setUint16(8, 0x0800, true); e.setUint16(10, 0, true); e.setUint16(12, dt, true); e.setUint16(14, dd, true);
+      e.setUint32(16, c, true); e.setUint32(20, f.data.length, true); e.setUint32(24, f.data.length, true); e.setUint16(28, nm.length, true); e.setUint32(42, off, true);
+      cen.push(new Uint8Array(e.buffer), nm);
+      off += 30 + nm.length + f.data.length;
+    });
+    const cs = cen.reduce((s, x) => s + x.length, 0), end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cs, true); end.setUint32(16, off, true);
+    return new Blob(chunks.concat(cen, [new Uint8Array(end.buffer)]), { type: 'application/zip' });
+  }
+
+  root.MapInfo = { writeMIF, mifCoordSys, zip, tcvn3, looksTCVN3, readTABSet, readMIF, parseTAB, buildCRS, ringsToPolygons, ringArea, makeDecoder, VN2000_TOWGS84 };
   if (typeof module !== 'undefined') module.exports = root.MapInfo;
 })(typeof window !== 'undefined' ? window : globalThis);
