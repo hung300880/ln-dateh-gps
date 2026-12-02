@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "sync-web": "rm -rf www && mkdir www && cp -r ../index.html ../mbtiles-tool.html ../mapinfo-tool.html ../css ../js ../vendor ../icons ../manifest.webmanifest www/"
+    "sync-web": "rm -rf www && mkdir www && cp -r ../index.html ../mbtiles-tool.html ../mapinfo-tool.html ../mapinfo-tool.webmanifest ../css ../js ../vendor ../icons ../manifest.webmanifest www/"
   },
   "dependencies": {
     "@capacitor-community/background-geolocation": "1.2.17",

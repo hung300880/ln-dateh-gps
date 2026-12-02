@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chuyển đổi MapInfo</title>
 <link rel="icon" href="icons/logo-64.png">
+<link rel="manifest" href="mapinfo-tool.webmanifest">
+<meta name="theme-color" content="#1b5e20">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="vendor/leaflet.css">
 <style>
 :root { --g:#1b5e20; --g2:#2e7d32; --line:#d6e2d6; --bg:#fff; --fg:#1a1a1a; --mut:#5f6f5f; --light:#eef6ee; --warn:#8a5a00; --warnbg:#fff4dc; }
@@ -55,7 +58,7 @@ footer { font-size:11.5px; color:var(--mut); margin-top:18px; line-height:1.5; }
 </style>
 </head>
 <body>
-<header><h1>🗂️ Chuyển đổi bản đồ MapInfo → GeoJSON / KML / MBTiles — LN DaTeh GPS <span style="font-weight:400;font-size:12px;opacity:.85">© 2026 Trần Trọng Hùng – Giám đốc · Đơn vị sử dụng: Công ty TNHH MTV Lâm nghiệp Đạ Tẻh</span></h1><a href="mbtiles-tool.html">Công cụ MBTiles</a><a href="index.html">Mở ứng dụng ›</a></header>
+<header><h1>🗂️ Chuyển đổi bản đồ MapInfo → GeoJSON / KML / MBTiles — LN DaTeh GPS <span style="font-weight:400;font-size:12px;opacity:.85">© 2026 Trần Trọng Hùng – Giám đốc · Đơn vị sử dụng: Công ty TNHH MTV Lâm nghiệp Đạ Tẻh</span></h1><button id="instBtn" class="btn" hidden style="background:#fff;color:#1b5e20;border-color:#fff;font-weight:600;padding:6px 12px">⬇ Cài đặt ứng dụng</button><a href="mbtiles-tool.html">Công cụ MBTiles</a><a href="index.html">Mở ứng dụng ›</a></header>
 <main>
 <aside>
   <div class="note">Chuyển file bản đồ MapInfo (<b>.TAB</b> kèm .MAP .DAT .ID, hoặc <b>.MIF</b> kèm .MID) sang định dạng nạp vào ứng dụng LN DaTeh GPS. Công cụ <b>giữ nguyên màu tô hiện trạng</b> của MapInfo và các trường <b>tiểu khu, khoảnh, lô</b>.<br>🔒 Dữ liệu chỉ xử lý trên máy này, <b>không tải lên Internet</b>.</div>
@@ -517,6 +520,13 @@ $('#xMbt').onclick = async () => {
 <script>
 // Lưu công cụ vào máy để dùng được khi không có mạng
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { });
+// Nút cài đặt thành ứng dụng riêng "Chuyển đổi MapInfo"
+let instEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instEvt = e; document.getElementById('instBtn').hidden = false; });
+document.getElementById('instBtn').onclick = async () => { if (!instEvt) return; instEvt.prompt(); await instEvt.userChoice; instEvt = null; document.getElementById('instBtn').hidden = true; };
+window.addEventListener('appinstalled', () => { document.getElementById('instBtn').hidden = true; });
+// Mở file MapInfo bằng cách bấm đúp (khi đã cài ứng dụng và chọn "Mở bằng")
+if ('launchQueue' in window) launchQueue.setConsumer(async p => { if (p.files && p.files.length) addFiles(await Promise.all(p.files.map(h => h.getFile()))); });
 </script>
 </body>
 </html>
