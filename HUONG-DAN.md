@@ -85,6 +85,17 @@
 - Dữ liệu chỉ xử lý trong máy tính đang dùng, **không tải lên Internet**.
 - Chưa hỗ trợ: đối tượng chữ (Text), cung tròn (Arc), bảng MapInfo dạng liên kết/Seamless. Gặp các loại này thì mở trong MapInfo, *Save Copy As* hoặc xuất MIF/MID rồi chuyển lại.
 
+### Ảnh vệ tinh Planet / ảnh flycam (GeoTIFF) → MBTiles
+
+- Kéo-thả file **.TIF** (GeoTIFF) vào công cụ; ảnh không có thông tin vị trí thì chọn kèm **.TFW** và **.PRJ** cùng tên.
+- Công cụ tự nhận hệ tọa độ (WGS84 UTM, VN2000 múi 3°/UTM kể cả KTT 107°45′ tự định nghĩa, WGS84 kinh/vĩ độ, Web Mercator), hiện ảnh xem trước đúng vị trí trên nền vệ tinh và khung vàng ranh giới ảnh.
+- **Planet**: sản phẩm *Visual* (ảnh màu 8-bit) cho màu đẹp nhất; sản phẩm *Analytic* 4 kênh (B-G-R-NIR) hoặc 8 kênh: chọn tổ hợp *Màu tự nhiên* hoặc *Hồng ngoại* (rừng hiện đỏ đậm – dễ nhận ra đất trống, nương rẫy mới); ảnh 16-bit tự kéo giãn độ tương phản.
+- Chọn zoom nhỏ nhất / lớn nhất (mặc định zoom lớn nhất = độ nét gốc của ảnh), định dạng JPEG (nhẹ) hoặc PNG, bấm **⬇ Xuất MBTiles ảnh**. Ô ở mép ảnh tự lưu PNG để vùng ngoài ảnh trong suốt.
+- Ảnh gốc chỉ đọc một lần ở zoom lớn nhất, các zoom nhỏ hơn thu nhỏ từ ô con – ảnh 100 triệu điểm ảnh (10.000×10.000) xử lý khoảng 40 giây.
+- Trên điện thoại: ☰ Lớp bản đồ → *Mở file MBTiles*. Nên giữ mỗi file dưới 150 MB.
+- Vị trí ô ảnh đã đối chiếu với GDAL (lệch 0 điểm ảnh) trên ảnh mẫu UTM, VN2000, WGS84, Web Mercator.
+- Ảnh vệ tinh thương mại (Planet…) có giấy phép sử dụng: chỉ dùng nội bộ Công ty. Không lấy ảnh Google Earth / Google Maps đưa vào ứng dụng (điều khoản của Google không cho phép).
+
 ## 5. Giới hạn hiện tại và hướng nâng cấp
 
 1. **Ghi tracklog khi tắt màn hình**: trình duyệt trên một số máy Android/iPhone tạm dừng GPS khi tắt màn hình. Hiện ứng dụng giữ màn hình luôn sáng trong lúc ghi. Muốn ghi nền hoàn toàn thì phải đóng gói thành **APK bằng Capacitor** và thêm plugin định vị nền. Phần lõi của ứng dụng dùng lại được nguyên vẹn.

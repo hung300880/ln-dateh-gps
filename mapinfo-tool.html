@@ -13,6 +13,7 @@
 :root { --g:#1b5e20; --g2:#2e7d32; --line:#d6e2d6; --bg:#fff; --fg:#1a1a1a; --mut:#5f6f5f; --light:#eef6ee; --warn:#8a5a00; --warnbg:#fff4dc; }
 @media (prefers-color-scheme: dark) { :root { --bg:#141a14; --fg:#e6eee6; --line:#2c3a2c; --mut:#9ab09a; --light:#1d2b1d; --warn:#ffcf70; --warnbg:#3a2e12; } }
 * { box-sizing: border-box; }
+[hidden] { display:none !important; }
 body { margin:0; font-family: system-ui, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--fg); height:100vh; display:flex; flex-direction:column; font-size:14px; }
 header { background:var(--g); color:#fff; padding:10px 16px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
 header h1 { font-size:17px; margin:0; flex:1; min-width:240px; }
@@ -58,15 +59,15 @@ footer { font-size:11.5px; color:var(--mut); margin-top:18px; line-height:1.5; }
 </style>
 </head>
 <body>
-<header><h1>🗂️ Chuyển đổi bản đồ MapInfo ⇄ GeoJSON / KML / MBTiles — LN DaTeh GPS <span style="font-weight:400;font-size:12px;opacity:.85">© 2026 Trần Trọng Hùng – Giám đốc · Đơn vị sử dụng: Công ty TNHH MTV Lâm nghiệp Đạ Tẻh</span></h1><button id="instBtn" class="btn" hidden style="background:#fff;color:#1b5e20;border-color:#fff;font-weight:600;padding:6px 12px">⬇ Cài đặt ứng dụng</button><a href="mbtiles-tool.html">Công cụ MBTiles</a><a href="index.html">Mở ứng dụng ›</a></header>
+<header><h1>🗂️ Chuyển đổi bản đồ MapInfo ⇄ GeoJSON / KML / MBTiles · Ảnh GeoTIFF → MBTiles — LN DaTeh GPS <span style="font-weight:400;font-size:12px;opacity:.85">© 2026 Trần Trọng Hùng – Giám đốc · Đơn vị sử dụng: Công ty TNHH MTV Lâm nghiệp Đạ Tẻh</span></h1><button id="instBtn" class="btn" hidden style="background:#fff;color:#1b5e20;border-color:#fff;font-weight:600;padding:6px 12px">⬇ Cài đặt ứng dụng</button><a href="mbtiles-tool.html">Công cụ MBTiles</a><a href="index.html">Mở ứng dụng ›</a></header>
 <main>
 <aside>
-  <div class="note">Chuyển file bản đồ MapInfo (<b>.TAB</b> kèm .MAP .DAT .ID, hoặc <b>.MIF</b> kèm .MID) sang định dạng nạp vào ứng dụng LN DaTeh GPS, giữ nguyên <b>màu tô hiện trạng</b> và các trường <b>tiểu khu, khoảnh, lô</b>. Chiều ngược lại: file <b>GeoJSON / KML / GPX</b> đo vẽ trên điện thoại → <b>MapInfo (MIF/MID)</b> để biên tập.<br>🔒 Dữ liệu chỉ xử lý trên máy này, <b>không tải lên Internet</b>.</div>
+  <div class="note">Chuyển file bản đồ MapInfo (<b>.TAB</b> kèm .MAP .DAT .ID, hoặc <b>.MIF</b> kèm .MID) sang định dạng nạp vào ứng dụng LN DaTeh GPS, giữ nguyên <b>màu tô hiện trạng</b> và các trường <b>tiểu khu, khoảnh, lô</b>. Chiều ngược lại: file <b>GeoJSON / KML / GPX</b> đo vẽ trên điện thoại → <b>MapInfo (MIF/MID)</b> để biên tập. Ảnh vệ tinh <b>Planet</b>, ảnh <b>flycam</b> (GeoTIFF) → <b>MBTiles</b> xem offline trên điện thoại.<br>🔒 Dữ liệu chỉ xử lý trên máy này, <b>không tải lên Internet</b>.</div>
 
   <h3>① Chọn file MapInfo</h3>
-  <div class="drop" id="drop">Kéo-thả <b>tất cả các file</b> của lớp bản đồ vào đây<br>MapInfo: .TAB .MAP .DAT .ID hoặc .MIF .MID<br>File từ LN DaTeh GPS: .GeoJSON .KML .GPX<br>hoặc bấm để chọn — chọn được nhiều lớp cùng lúc</div>
+  <div class="drop" id="drop">Kéo-thả <b>tất cả các file</b> của lớp bản đồ vào đây<br>MapInfo: .TAB .MAP .DAT .ID hoặc .MIF .MID<br>File từ LN DaTeh GPS: .GeoJSON .KML .GPX<br>Ảnh vệ tinh Planet / flycam: <b>.TIF</b> (GeoTIFF, kèm .TFW .PRJ nếu có)<br>hoặc bấm để chọn — chọn được nhiều lớp cùng lúc</div>
   <div class="row" style="margin-top:6px"><button class="btn" id="pickDir">📁 Chọn cả thư mục</button><button class="btn" id="clearAll">🗑 Xoá danh sách</button></div>
-  <input type="file" id="fi" multiple accept=".tab,.map,.dat,.id,.ind,.mif,.mid,.dbf,.TAB,.MAP,.DAT,.ID,.IND,.MIF,.MID,.DBF,.geojson,.json,.kml,.gpx" hidden>
+  <input type="file" id="fi" multiple accept=".tab,.map,.dat,.id,.ind,.mif,.mid,.dbf,.TAB,.MAP,.DAT,.ID,.IND,.MIF,.MID,.DBF,.geojson,.json,.kml,.gpx,.tif,.tiff,.TIF,.TIFF,.tfw,.tifw,.wld,.prj,.TFW,.PRJ" hidden>
   <input type="file" id="fd" webkitdirectory hidden>
   <div id="layers"></div>
 
@@ -111,8 +112,6 @@ footer { font-size:11.5px; color:var(--mut); margin-top:18px; line-height:1.5; }
       </div>
       <div class="mut" id="tileEst" style="margin-top:6px"></div>
     </details>
-    <div id="prog"><div></div></div>
-    <div id="log"></div>
 
     <div class="note" style="margin-top:14px"><b>Nên dùng định dạng nào?</b><br>
       • <b>GeoJSON</b> (khuyến nghị): nạp vào ứng dụng bằng ☰ Menu → <i>Nhập file</i>. Có đủ màu, nhãn lô, chạm vào lô xem thuộc tính, tìm lô, bật/tắt từng loại hiện trạng.<br>
@@ -121,7 +120,44 @@ footer { font-size:11.5px; color:var(--mut); margin-top:18px; line-height:1.5; }
       • <b>MapInfo (MIF/MID)</b>: đưa điểm, đường, vùng đo vẽ ngoài hiện trường vào MapInfo để biên tập. Trong MapInfo: <i>Table → Import…</i> → chọn file <b>.MIF</b> → <i>Open</i> → lưu thành .TAB. Giữ hệ tọa độ VN2000, màu và thuộc tính.</div>
   </div>
 
-  <footer>Bộ đọc MapInfo viết riêng cho LN DaTeh GPS, đã đối chiếu kết quả với thư viện GDAL. Hỗ trợ: vùng (kể cả vùng nhiều mảnh, có lỗ), đường, điểm, chữ nhật, elip; MapInfo 7.x–16.x (file .TAB dạng NATIVE/DBF) và MIF/MID. Không hỗ trợ: đối tượng chữ (Text), cung tròn, ảnh raster. Xuất MIF/MID: đã kiểm tra đọc lại bằng GDAL.</footer>
+  <div id="rcfg" hidden>
+    <h3>② Thông tin ảnh & hệ tọa độ</h3>
+    <table class="kv" id="rInfo"></table>
+    <label>Hệ tọa độ của ảnh</label>
+    <select id="rCrs"></select>
+    <div class="mut" id="rCrsInfo"></div>
+
+    <h3>③ Màu ảnh</h3>
+    <label>Tổ hợp kênh màu</label>
+    <select id="rPreset"></select>
+    <div class="grid2" id="rBands" hidden style="grid-template-columns:1fr 1fr 1fr">
+      <div><label>Đỏ = kênh</label><select id="rB0"></select></div>
+      <div><label>Lục = kênh</label><select id="rB1"></select></div>
+      <div><label>Lam = kênh</label><select id="rB2"></select></div>
+    </div>
+    <label class="chk"><input type="checkbox" id="rStretch"> Tự kéo giãn độ tương phản (bắt buộc với ảnh 16-bit Planet Analytic)</label>
+    <label class="chk"><input type="checkbox" id="rBlack"> Coi vùng màu đen ở viền ảnh là vùng trống (trong suốt)</label>
+
+    <h3>④ Xuất MBTiles ảnh</h3>
+    <div class="grid2">
+      <div><label>Zoom nhỏ nhất</label><select id="rzmin"></select></div>
+      <div><label>Zoom lớn nhất</label><select id="rzmax"></select></div>
+      <div><label>Định dạng ô ảnh</label><select id="rFmt"><option value="jpg">JPEG – nhẹ (khuyến nghị)</option><option value="png">PNG – nét, nặng gấp 3–5 lần</option></select></div>
+      <div><label>Chất lượng JPEG</label><select id="rQ"><option value="0.7">70% – nhẹ nhất</option><option value="0.8" selected>80%</option><option value="0.9">90% – đẹp</option></select></div>
+    </div>
+    <div class="mut" id="rEst" style="margin-top:6px"></div>
+    <div class="exp"><button class="btn p" id="rxMbt" style="flex:1 1 60%">⬇ Xuất MBTiles ảnh</button><button class="btn" id="rStop" disabled>■ Dừng</button></div>
+    <div class="note" style="margin-top:14px"><b>Ảnh vệ tinh / flycam → MBTiles</b><br>
+      • <b>Planet</b>: trên Planet Explorer tải sản phẩm <b>Visual</b> (ảnh màu 8-bit, đẹp nhất) hoặc <b>Analytic</b> 4/8 kênh – chọn tổ hợp <i>Hồng ngoại</i> để phân biệt rừng (đỏ đậm), đất trống, nương rẫy.<br>
+      • <b>Ảnh flycam</b> (Agisoft, Pix4D, DJI Terra…): xuất ảnh trực giao <b>GeoTIFF</b>, hệ VN2000 hoặc WGS84 UTM đều được.<br>
+      • Ảnh có thể rất lớn (vài GB); công cụ đọc từng phần, không cần tải hết vào bộ nhớ. Ảnh có sẵn <i>overview</i> sẽ xem trước nhanh hơn.<br>
+      • Trên điện thoại: ☰ Lớp bản đồ → <i>Mở file MBTiles</i>. Nên giữ mỗi file <b>dưới 150 MB</b>; vùng rộng thì giảm zoom lớn nhất hoặc cắt ảnh thành nhiều mảnh.<br>
+      • 🔒 Ảnh thương mại có giấy phép sử dụng – chỉ dùng nội bộ Công ty, không chia sẻ lên nhóm Zalo/Facebook.</div>
+  </div>
+  <div id="prog"><div></div></div>
+  <div id="log"></div>
+
+  <footer>Bộ đọc MapInfo viết riêng cho LN DaTeh GPS, đã đối chiếu kết quả với thư viện GDAL. Hỗ trợ: vùng (kể cả vùng nhiều mảnh, có lỗ), đường, điểm, chữ nhật, elip; MapInfo 7.x–16.x (file .TAB dạng NATIVE/DBF) và MIF/MID. Không hỗ trợ: đối tượng chữ (Text), cung tròn, ảnh raster trong MapInfo. Ảnh GeoTIFF: đọc bằng thư viện geotiff.js, vị trí ô ảnh đã đối chiếu với GDAL; hỗ trợ ảnh 8/16-bit, nhiều kênh, nén LZW/Deflate/JPEG, mặt nạ trong suốt, overview, hệ VN2000/UTM/WGS84/Web Mercator, file .TFW/.PRJ đi kèm. Xuất MIF/MID: đã kiểm tra đọc lại bằng GDAL.</footer>
 </aside>
 <div id="map"></div>
 </main>
@@ -133,6 +169,8 @@ footer { font-size:11.5px; color:var(--mut); margin-top:18px; line-height:1.5; }
 <script src="js/crs.js"></script>
 <script src="js/mapinfo.js"></script>
 <script src="js/mbtiles.js"></script>
+<script src="vendor/geotiff.js"></script>
+<script src="js/raster.js"></script>
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
@@ -174,7 +212,7 @@ drop.onclick = () => $('#fi').click();
 $('#pickDir').onclick = () => $('#fd').click();
 $('#fi').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
 $('#fd').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
-$('#clearAll').onclick = () => { S.layers.forEach(l => l.lf && map.removeLayer(l.lf)); S.layers = []; S.cur = null; labelLayer.clearLayers(); renderList(); $('#cfg').hidden = true; };
+$('#clearAll').onclick = () => { S.layers.forEach(l => l.lf && map.removeLayer(l.lf)); S.layers = []; S.cur = null; labelLayer.clearLayers(); renderList(); $('#cfg').hidden = true; $('#rcfg').hidden = true; };
 ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
 ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
 drop.addEventListener('drop', e => addFiles([...e.dataTransfer.files]));
@@ -208,13 +246,23 @@ async function addFiles(files) {
     const key = (dir + '/' + m[1]).toLowerCase();
     (groups[key] = groups[key] || { base: m[1], files: {} }).files[f.name] = f;
   });
+  // Ảnh GeoTIFF (Planet, flycam…): mỗi file .tif là một lớp ảnh, kèm .tfw/.prj cùng tên nếu có
+  for (const f of files.filter(f => /\.tiff?$/i.test(f.name))) {
+    const base = f.name.replace(/\.[^.]+$/, ''), sib = ext => files.find(x => x.name.toLowerCase() === (base + '.' + ext).toLowerCase());
+    const side = {};
+    const tfw = sib('tfw') || sib('tifw') || sib('wld') || sib('tiffw'); if (tfw) side.tfw = await tfw.text();
+    const prj = sib('prj'); if (prj) side.prj = await prj.text();
+    try { await addRasterLayer(f, base, side); } catch (e) { console.error(e); log('✖ ' + f.name + ': ' + e.message); }
+  }
+  const onlyRaster = files.every(f => /\.(tiff?|tfw|tifw|tiffw|wld|prj|aux\.xml|ovr|xml)$/i.test(f.name));
+  if (onlyRaster) { renderList(); return; }
   // File GeoJSON / KML / GPX (xuất từ LN DaTeh GPS hoặc nguồn khác): mỗi file là một lớp
   for (const f of files.filter(f => /\.(geojson|json|kml|gpx)$/i.test(f.name))) {
     try { addVectorLayer(f.name.replace(/\.[^.]+$/, ''), f.name, await f.text()); log('✔ Đã đọc ' + f.name); }
     catch (e) { console.error(e); log('✖ ' + f.name + ': ' + e.message); }
   }
   const keys = Object.keys(groups).filter(k => Object.keys(groups[k].files).some(n => /\.(tab|mif)$/i.test(n)));
-  if (!keys.length) { if (!files.some(f => /\.(geojson|json|kml|gpx)$/i.test(f.name))) log('⚠ Không thấy file .TAB, .MIF, .GeoJSON, .KML hoặc .GPX trong các file đã chọn.'); renderList(); return; }
+  if (!keys.length) { if (!files.some(f => /\.(geojson|json|kml|gpx|tiff?)$/i.test(f.name))) log('⚠ Không thấy file .TAB, .MIF, .GeoJSON, .KML, .GPX hoặc .TIF trong các file đã chọn.'); renderList(); return; }
   for (const k of keys) {
     const g = groups[k];
     log('Đang đọc ' + g.base + '…');
@@ -329,7 +377,7 @@ function popup(p) {
 }
 function updateLabels() {
   labelLayer.clearLayers();
-  const L0 = S.cur; if (!L0 || !L0.lf || map.getZoom() < 15 || L0.labMode === 'none') return;
+  const L0 = S.cur; if (!L0 || L0.raster || !L0.lf || map.getZoom() < 15 || L0.labMode === 'none') return;
   const b = map.getBounds().pad(0.1); let n = 0;
   L0.lf.eachLayer(l => {
     if (n > 800 || !l.getBounds) return;
@@ -362,6 +410,7 @@ function labelPoint(g) {
 // ---------- Danh sách lớp & cấu hình ----------
 function renderList() {
   $('#layers').innerHTML = S.layers.map(l => {
+    if (l.raster) { const R = l.R; return `<div class="lyr ${S.cur === l ? 'on' : ''}" data-id="${l.id}"><b>🛰️ ${esc(l.name)}</b> <span class="mut">· ảnh ${R.W.toLocaleString('vi-VN')}×${R.H.toLocaleString('vi-VN')} · ${fmt(l.gr.res, l.gr.res < 1 ? 2 : 1)} m/điểm ảnh</span>${R.warnings.map(w => `<div class="warn">⚠ ${esc(w)}</div>`).join('')}</div>`; }
     const ha = Object.values(l.classes || {}).reduce((s, c) => s + c.ha, 0);
     const geomTypes = [...new Set(l.fc.features.map(f => f.geometry.type.replace('Multi', '')))].map(t => ({ Polygon: 'vùng', LineString: 'đường', Point: 'điểm' }[t] || t)).join(', ');
     return `<div class="lyr ${S.cur === l ? 'on' : ''}" data-id="${l.id}"><b>${esc(l.name)}</b> <span class="mut">· ${l.fc.features.length} ${esc(geomTypes)}${ha ? ' · ' + fmt(ha) + ' ha' : ''}</span>
@@ -370,7 +419,8 @@ function renderList() {
   document.querySelectorAll('.lyr').forEach(d => d.onclick = () => select(S.layers.find(l => l.id === +d.dataset.id)));
 }
 function select(L0) {
-  S.cur = L0; $('#cfg').hidden = !L0; if (!L0) return;
+  S.cur = L0; $('#cfg').hidden = !L0 || !!L0.raster; $('#rcfg').hidden = !L0 || !L0.raster; if (!L0) return;
+  if (L0.raster) return selectRaster(L0);
   // hệ tọa độ
   $('#crsSel').innerHTML = `<option value="auto" ${L0.src.crs.unknown ? 'disabled' : ''}>Theo file: ${esc(L0.src.crs.label)}</option>` + CRS.LIST.filter(c => !c.dms).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
   $('#crsSel').value = L0.crsSel;
@@ -495,7 +545,7 @@ function tileIndex(items, z, lz) {
   return idx;
 }
 function estimate() {
-  const L0 = S.cur; if (!L0) return;
+  const L0 = S.cur; if (!L0 || L0.raster) return;
   const zmin = +$('#zmin').value, zmax = +$('#zmax').value;
   if (zmin > zmax) { $('#tileEst').textContent = '⚠ Zoom nhỏ nhất phải ≤ zoom lớn nhất.'; return; }
   const items = prepTiles(L0); let t = 0;
@@ -573,6 +623,144 @@ $('#xMbt').onclick = async () => {
     log(`✔ Đã xuất ${outName(L0)}.mbtiles (${total.toLocaleString('vi-VN')} ô, ${fmt(out.length / 1048576, 1)} MB, zoom ${zmin}–${zmax}).`);
   } catch (e) { console.error(e); log('✖ Lỗi tạo MBTiles: ' + e.message); }
   prog(null); btns.forEach(b => b.disabled = false);
+};
+
+// ======================= Ảnh GeoTIFF → MBTiles =======================
+const rDef = L0 => L0.crsSel === 'auto' ? L0.R.crs.def : CRS.BY[L0.crsSel].def;
+let rqP = Promise.resolve();
+const rq = fn => { const p = rqP.then(fn); rqP = p.catch(() => { }); return p; };
+// Lớp xem trước: vẽ ô ảnh ngay trên máy bằng cùng thuật toán khi xuất MBTiles
+const RasterPreview = L.GridLayer.extend({
+  createTile(c, done) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+    const L0 = this.options.L0, ver = L0.ver;
+    rq(async () => {
+      if (ver !== L0.ver || !this._map) return;
+      const rgba = await RasterTiles.renderTile(L0.R, rDef(L0), c.z, c.x, c.y);
+      if (rgba) cv.getContext('2d').putImageData(new ImageData(rgba, 256, 256), 0, 0);
+    }).then(() => done(null, cv), e => { console.error(e); done(null, cv); });
+    return cv;
+  }
+});
+async function addRasterLayer(file, base, side) {
+  log(`Đang mở ảnh ${file.name} (${fmt(file.size / 1048576, 1)} MB)…`); prog(0.05);
+  await new Promise(r => setTimeout(r, 20));
+  const R = await RasterTiles.open(file, side);
+  const L0 = { id: ++uid, name: base, raster: true, R, crsSel: R.crs ? 'auto' : CRS.DEFAULT, ver: 0, file };
+  if (!R.crs) R.warnings.push('Ảnh không ghi hệ tọa độ – đang dùng VN2000 Lâm Đồng (KTT 107°45′). Đối chiếu với nền vệ tinh, lệch thì chọn lại hệ tọa độ.');
+  log(`Đang tạo ảnh xem trước ${file.name}… (ảnh lớn không có overview có thể mất 1–3 phút)`); prog(0.3);
+  await RasterTiles.buildPreview(R);
+  rGeom(L0);
+  S.layers.push(L0); select(L0);
+  prog(null); log(`✔ Đã mở ảnh ${file.name}. Kiểm tra vị trí ảnh trên bản đồ, chọn màu và zoom rồi bấm "Xuất MBTiles ảnh".`);
+}
+function rGeom(L0) {
+  const def = rDef(L0);
+  L0.bounds = RasterTiles.boundsWGS(L0.R, def); L0.gr = RasterTiles.groundRes(L0.R, def);
+  if (L0.lf) map.removeLayer(L0.lf);
+  L0.lb = L.latLngBounds([L0.bounds[1], L0.bounds[0]], [L0.bounds[3], L0.bounds[2]]);
+  L0.grid = new RasterPreview({ L0, bounds: L0.lb, maxZoom: 22, zIndex: 5 });
+  L0.lf = L.layerGroup([L0.grid, L.polygon(RasterTiles.footprint(L0.R, def), { color: '#ffeb3b', weight: 2, dashArray: '6 4', fill: false, interactive: false })]).addTo(map);
+  L0.zmax = Math.min(21, L0.gr.zNative); L0.zmin = Math.min(L0.zmax, 12);
+}
+const rRedraw = L0 => { L0.ver++; L0.grid.redraw(); };
+function selectRaster(L0) {
+  const R = L0.R, nb = R.spp - (R.alphaIdx >= 0 && R.mode === 'bands' ? 1 : 0);
+  const cmp = { 1: 'không nén', 5: 'LZW', 7: 'JPEG', 8: 'Deflate', 32946: 'Deflate', 32773: 'PackBits', 34887: 'LERC', 50000: 'ZSTD', 50001: 'WebP' }[R.compression] || ('mã ' + R.compression);
+  const transp = R.levels[0].mask ? 'mặt nạ trong file' : R.alphaIdx >= 0 ? 'kênh alpha' : R.nodata != null ? 'giá trị nodata = ' + R.nodata : 'không có';
+  $('#rInfo').innerHTML = [
+    ['Kích thước', `${R.W.toLocaleString('vi-VN')} × ${R.H.toLocaleString('vi-VN')} điểm ảnh · ${fmt(L0.file.size / 1048576, 1)} MB`],
+    ['Độ phân giải', `${fmt(L0.gr.res, L0.gr.res < 1 ? 2 : 1)} m/điểm ảnh (tương ứng zoom ${L0.gr.zNative})`],
+    ['Kênh / độ sâu', `${R.spp} kênh · ${R.bits}-bit${R.sfmt === 3 ? ' số thực' : ''} · ${R.mode === 'rgb' ? 'ảnh màu' : 'ảnh đa phổ'}`],
+    ['Nén / overview', `${cmp} · ${R.levels.filter(l => !l.mem).length - 1} mức overview`],
+    ['Vùng trống', transp],
+    ['Vùng phủ', `${fmt((L0.bounds[2] - L0.bounds[0]) * 111.32 * Math.cos(L0.gr.lat * Math.PI / 180), 2)} × ${fmt((L0.bounds[3] - L0.bounds[1]) * 110.57, 2)} km`],
+  ].map(r => `<tr><td>${r[0]}</td><td>${esc(r[1])}</td></tr>`).join('');
+  $('#rCrs').innerHTML = `<option value="auto" ${R.crs ? '' : 'disabled'}>Theo file: ${esc(R.crs ? R.crs.label : 'không có')}</option>` + CRS.LIST.filter(c => !c.dms).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  $('#rCrs').value = L0.crsSel;
+  $('#rCrsInfo').textContent = R.crs ? 'Tự nhận từ file. Khung vàng nét đứt là ranh giới ảnh – đối chiếu với nền vệ tinh hoặc lớp MapInfo, lệch mới đổi.' : '⚠ Ảnh không ghi hệ tọa độ – chọn đúng hệ của ảnh.';
+  const pr = R.presets.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('') + (R.mode === 'bands' && nb >= 2 ? '<option value="custom">Tự chọn kênh…</option>' : '');
+  $('#rPreset').innerHTML = pr;
+  const cur = R.presets.find(p => p.sel.join() === R.sel.join());
+  $('#rPreset').value = cur ? cur.id : 'custom';
+  $('#rPreset').disabled = R.mode === 'rgb';
+  const bo = Array.from({ length: nb }, (_, i) => `<option value="${i}">${i + 1}</option>`).join('');
+  [0, 1, 2].forEach(k => { $('#rB' + k).innerHTML = bo; $('#rB' + k).value = R.sel[k]; });
+  $('#rBands').hidden = !!cur;
+  $('#rStretch').checked = R.stretch;
+  $('#rBlack').checked = R.blackNo; $('#rBlack').disabled = R.alphaIdx >= 0 || R.nodata != null || !!R.levels[0].mask;
+  $('#rzmin').innerHTML = ''; $('#rzmax').innerHTML = '';
+  for (let z = 6; z <= 22; z++) { $('#rzmin').insertAdjacentHTML('beforeend', `<option>${z}</option>`); $('#rzmax').insertAdjacentHTML('beforeend', `<option>${z}</option>`); }
+  $('#rzmin').value = L0.zmin; $('#rzmax').value = L0.zmax;
+  renderList(); rEst();
+  map.fitBounds(L0.lb, { padding: [20, 20] });
+}
+const KB_TILE = () => $('#rFmt').value === 'png' ? 95 : { '0.7': 14, '0.8': 19, '0.9': 30 }[$('#rQ').value];
+function rEst() {
+  const L0 = S.cur; if (!L0 || !L0.raster) return;
+  const zmin = +$('#rzmin').value, zmax = +$('#rzmax').value; L0.zmin = zmin; L0.zmax = zmax;
+  if (zmin > zmax) { $('#rEst').textContent = '⚠ Zoom nhỏ nhất phải ≤ zoom lớn nhất.'; return; }
+  const def = rDef(L0), t = RasterTiles.estimate(L0.R, def, zmin, zmax), mb = t * KB_TILE() / 1024;
+  L0._estMB = mb;
+  let s = `Ước tính ~${t.toLocaleString('vi-VN')} ô ảnh, ~${fmt(mb, mb < 10 ? 1 : 0)} MB. Zoom ${L0.gr.zNative} ứng với độ nét gốc của ảnh (${fmt(L0.gr.res, L0.gr.res < 1 ? 2 : 1)} m).`;
+  if (zmax > L0.gr.zNative) s += ' ⚠ Zoom lớn nhất vượt độ nét của ảnh – file nặng hơn mà không rõ hơn (ứng dụng tự phóng to khi zoom sâu).';
+  if (mb > 150) {
+    let z = zmax; while (z > zmin && RasterTiles.estimate(L0.R, def, zmin, z) * KB_TILE() / 1024 > 150) z--;
+    s += ` ⚠ File lớn hơn 150 MB – điện thoại mở sẽ chậm. Nên giảm zoom lớn nhất xuống ${z} hoặc cắt ảnh thành nhiều mảnh.`;
+  }
+  $('#rEst').textContent = s;
+}
+['#rzmin', '#rzmax', '#rFmt', '#rQ'].forEach(s => $(s).onchange = rEst);
+$('#rCrs').onchange = e => { const L0 = S.cur; L0.crsSel = e.target.value; rGeom(L0); selectRaster(L0); };
+$('#rPreset').onchange = e => {
+  const L0 = S.cur, R = L0.R, p = R.presets.find(x => x.id === e.target.value);
+  $('#rBands').hidden = !!p; if (!p) return;
+  R.sel = p.sel.slice(); [0, 1, 2].forEach(k => $('#rB' + k).value = R.sel[k]);
+  if (R.stretch) RasterTiles.computeStats(R); rRedraw(L0);
+};
+[0, 1, 2].forEach(k => $('#rB' + k).onchange = () => { const L0 = S.cur, R = L0.R; R.sel = [0, 1, 2].map(i => +$('#rB' + i).value); if (R.stretch) RasterTiles.computeStats(R); rRedraw(L0); });
+$('#rStretch').onchange = e => { const L0 = S.cur, R = L0.R; R.stretch = e.target.checked; if (R.stretch) RasterTiles.computeStats(R); rRedraw(L0); };
+$('#rBlack').onchange = e => { const L0 = S.cur; L0.R.blackNo = e.target.checked; rRedraw(L0); };
+
+let rAbort = null;
+$('#rStop').onclick = () => { if (rAbort) rAbort.abort(); };
+$('#rxMbt').onclick = async () => {
+  const L0 = S.cur; if (!L0 || !L0.raster) return;
+  const R = L0.R, def = rDef(L0), zmin = +$('#rzmin').value, zmax = +$('#rzmax').value;
+  if (zmin > zmax) return alert('Zoom nhỏ nhất phải ≤ zoom lớn nhất.');
+  rEst();
+  if (L0._estMB > 1200) return alert(`File dự kiến ~${Math.round(L0._estMB)} MB – vượt giới hạn xử lý trên trình duyệt (1.200 MB). Hãy giảm "Zoom lớn nhất".`);
+  const fmtSel = $('#rFmt').value, q = +$('#rQ').value;
+  rAbort = new AbortController();
+  $('#rxMbt').disabled = true; $('#rStop').disabled = false;
+  let db = null;
+  try {
+    const b = L0.bounds.map(v => +v.toFixed(6));
+    db = await MBT.create({ name: L0.name, type: 'overlay', version: '1.1', format: fmtSel, minzoom: zmin, maxzoom: zmax, bounds: b.join(','), center: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2, Math.min(zmax, Math.max(zmin, 15))].map(v => +(+v).toFixed(6)).join(','), description: `Ảnh ${L0.file.name} (${fmt(L0.gr.res, 2)} m) – chuyển bằng công cụ Chuyển đổi MapInfo, LN DaTeh GPS`, attribution: 'Ảnh: ' + L0.file.name + ' – Công ty TNHH MTV Lâm nghiệp Đạ Tẻh' });
+    const st = db.prepare('INSERT OR REPLACE INTO tiles VALUES (?,?,?,?)');
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256; const ctx = cv.getContext('2d');
+    let n = 0, bytes = 0, frac = 0; const t0 = Date.now();
+    const status = () => { const el = (Date.now() - t0) / 1000, eta = frac > 0.02 ? el / frac - el : 0; log(`Đang cắt ảnh… ${Math.round(frac * 100)}% · ${n.toLocaleString('vi-VN')} ô · ${fmt(bytes / 1048576, 1)} MB${eta ? ' · còn khoảng ' + (eta > 90 ? Math.round(eta / 60) + ' phút' : Math.round(eta) + ' giây') : ''}`); };
+    prog(0);
+    await RasterTiles.tiles(R, def, zmin, zmax, async (z, x, y, rgba) => {
+      let opaque = true, any = false;
+      for (let i = 3; i < rgba.length; i += 4) { if (rgba[i] < 255) opaque = false; if (rgba[i]) any = true; if (!opaque && any) break; }
+      if (!any) return;
+      ctx.clearRect(0, 0, 256, 256); ctx.putImageData(new ImageData(rgba, 256, 256), 0, 0);
+      const png = fmtSel === 'png' || !opaque; // ô ở mép ảnh lưu PNG để giữ vùng trong suốt
+      const blob = await new Promise(r => cv.toBlob(r, png ? 'image/png' : 'image/jpeg', q));
+      const u8 = new Uint8Array(await blob.arrayBuffer()); bytes += u8.length;
+      st.run([z, x, 2 ** z - 1 - y, u8]);
+      if (++n % 40 === 0) { status(); await new Promise(r => setTimeout(r)); }
+    }, p => { frac = p; prog(p); status(); }, rAbort.signal);
+    st.free();
+    if (!n) throw new Error('Không có ô ảnh nào – kiểm tra hệ tọa độ và vùng trống của ảnh.');
+    log('Đang đóng gói file MBTiles…'); await new Promise(r => setTimeout(r, 30));
+    const out = db.export(); db.close(); db = null;
+    download(out, outName(L0) + '.mbtiles', 'application/x-sqlite3');
+    log(`✔ Đã xuất ${outName(L0)}.mbtiles (${n.toLocaleString('vi-VN')} ô, ${fmt(out.length / 1048576, 1)} MB, zoom ${zmin}–${zmax}, ${Math.round((Date.now() - t0) / 1000)} giây).\nChép vào điện thoại → LN DaTeh GPS: ☰ Lớp bản đồ → Mở file MBTiles. Xem được khi không có sóng.`);
+  } catch (e) { console.error(e); log(e.message === 'Đã dừng' ? '■ Đã dừng xuất MBTiles.' : '✖ Lỗi tạo MBTiles ảnh: ' + e.message); if (db) try { db.close(); } catch (e2) { } }
+  prog(null); rAbort = null; $('#rxMbt').disabled = false; $('#rStop').disabled = true;
 };
 </script>
 <script>

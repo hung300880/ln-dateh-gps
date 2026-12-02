@@ -15,6 +15,6 @@
     { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "file_handlers": [
-    { "action": "./mapinfo-tool.html", "accept": { "application/octet-stream": [".tab", ".map", ".dat", ".id", ".mif", ".mid"] } }
+    { "action": "./mapinfo-tool.html", "accept": { "application/octet-stream": [".tab", ".map", ".dat", ".id", ".mif", ".mid"], "image/tiff": [".tif", ".tiff"] } }
   ]
 }
