@@ -577,7 +577,19 @@ $('#xMbt').onclick = async () => {
 </script>
 <script>
 // Lưu công cụ vào máy để dùng được khi không có mạng
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { });
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  const hadCtrl = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => { });
+  // Có bản mới: hiện thanh báo, bấm để tải lại (không tự tải lại để khỏi mất lớp đang làm)
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadCtrl || document.getElementById('updBarTool')) return;
+    const b = document.createElement('div'); b.id = 'updBarTool';
+    b.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;background:#1b5e20;color:#fff;padding:10px 14px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.3);display:flex;gap:12px;align-items:center;font:14px system-ui';
+    b.innerHTML = '🔄 Đã có phiên bản mới của công cụ <button style="background:#fff;color:#1b5e20;border:0;border-radius:6px;padding:6px 12px;font-weight:700;cursor:pointer">Cập nhật</button>';
+    b.querySelector('button').onclick = () => location.reload();
+    document.body.appendChild(b);
+  });
+}
 // Nút cài đặt thành ứng dụng riêng "Chuyển đổi MapInfo"
 let instEvt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instEvt = e; document.getElementById('instBtn').hidden = false; });
