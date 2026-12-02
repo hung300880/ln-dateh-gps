@@ -236,5 +236,9 @@ $('#rsGo').onclick = async () => {
 };
 updCount();
 </script>
+<script>
+// Lưu công cụ vào máy để dùng được khi không có mạng
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { });
+</script>
 </body>
 </html>
