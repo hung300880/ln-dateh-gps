@@ -20,7 +20,7 @@ header a { color:#c8e6c9; }
 main { flex:1; display:flex; min-height:0; }
 aside { width:440px; max-width:48vw; overflow:auto; border-right:1px solid var(--line); padding:12px 14px 30px; }
 #map { flex:1; }
-@media (max-width:760px) { main { flex-direction:column; } aside { width:auto; max-width:none; height:55%; border-right:none; border-bottom:1px solid var(--line); } }
+@media (max-width:760px) { header { padding:8px 12px; gap:4px 12px; } header h1 { font-size:14px; min-width:0; flex-basis:100%; } header h1 span { display:block; font-size:10.5px !important; margin-top:2px; } header a { font-size:13px; } main { flex-direction:column; } aside { width:auto; max-width:none; height:55%; border-right:none; border-bottom:1px solid var(--line); } }
 h3 { margin:16px 0 6px; font-size:14.5px; color:var(--g2); }
 @media (prefers-color-scheme: dark) { h3 { color:#8fd694; } }
 .btn { border:1px solid var(--line); background:var(--bg); color:var(--fg); border-radius:8px; padding:8px 12px; cursor:pointer; font-size:14px; }
@@ -160,6 +160,8 @@ let uid = 0;
 
 // ---------- Đọc file ----------
 const drop = $('#drop');
+// Trên điện thoại, bộ chọn file lọc theo loại nên ẩn mất file .TAB/.MAP/.DAT/.ID → bỏ lọc, kiểm tra đuôi file sau khi chọn
+if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) $('#fi').removeAttribute('accept');
 drop.onclick = () => $('#fi').click();
 $('#pickDir').onclick = () => $('#fd').click();
 $('#fi').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
