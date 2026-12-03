@@ -225,12 +225,12 @@
       };
     }
 
-    const ids = new DataView(idBuf), nObj = Math.floor(idBuf.byteLength / 4), out = [];
+    const ids = new DataView(idBuf), nObj = Math.floor(idBuf.byteLength / 4), out = []; let failed = 0;
     for (let f = 0; f < nObj; f++) {
       const off = ids.getInt32(f * 4, true);
       if (!off || off >= N) { out.push(null); continue; }
       try { out.push(readObj(off)); }
-      catch (e) { warn.add('Đối tượng #' + (f + 1) + ': ' + e.message); out.push(null); }
+      catch (e) { warn.add('Đối tượng #' + (f + 1) + ': ' + e.message); out.push(null); failed++; }
     }
 
     function readObj(off) {
@@ -267,7 +267,7 @@
         const v450 = T >= 0x2e; const v800 = T >= 0x3d;
         const cptr = i32(); let csize = i32(); if (csize & 0x80000000) csize &= 0x7fffffff;
         let nsec = 1;
-        if (!isPline) nsec = v450 ? i32() : i16();
+        if (!isPline) nsec = v800 ? i32() : i16(); // số phần: int16 (V300/V450), int32 chỉ từ V800 – theo GDAL/mitab
         if (v800) o += 33;
         let orgX = cx, orgY = cy;
         if (comp) { i16(); i16(); orgX = i32(); orgY = i32(); o += 8; } else { i32(); i32(); o += 16; }
@@ -281,14 +281,15 @@
         }
         const secs = [];
         for (let s = 0; s < nsec; s++) {
-          const nv = v450 ? rd.i32() : rd.i16(); const nh = v450 ? rd.i32() : rd.i16();
+          const nv = v450 ? rd.i32() : rd.i16(); const nh = rd.i16(); // V450+: số đỉnh int32, số lỗ int16
           if (comp) { rd.i16(); rd.i16(); rd.i16(); rd.i16(); } else { rd.i32(); rd.i32(); rd.i32(); rd.i32(); }
           const doff = rd.i32();
           secs.push({ nv, nh, doff });
         }
         // Vị trí đỉnh của từng phần tính theo dataOffset (quy về kích thước không nén: 24 byte/phần V300, 28 byte V450; 8 byte/đỉnh)
-        const hsz = v450 ? 28 : 24;
-        secs.forEach(s => { s.start = Math.max(0, Math.round((s.doff - nsec * hsz) / 8)); });
+        // dataOffset nhỏ nhất ứng với đỉnh đầu tiên ngay sau phần đầu các phần
+        const d0 = Math.min(...secs.map(s => s.doff));
+        secs.forEach(s => { s.start = Math.max(0, Math.round((s.doff - d0) / 8)); });
         const total = Math.max(...secs.map(s => s.start + s.nv));
         const all = []; for (let i = 0; i < total; i++) all.push(P(...vtx()));
         const parts = secs.map(s => all.slice(s.start, s.start + s.nv));
@@ -310,7 +311,7 @@
       return null;
     }
 
-    return { header: H, objects: out, warnings: [...warn], crs: buildCRS({ projId: H.projId, datumShift: H.datumShift, datumId: H.datumId, ellipsoid: H.ellipsoid, params: H.params, units: H.units }) };
+    return { header: H, objects: out, failed, warnings: [...warn], crs: buildCRS({ projId: H.projId, datumShift: H.datumShift, datumId: H.datumId, ellipsoid: H.ellipsoid, params: H.params, units: H.units }) };
   }
 
   // ---------- Đọc bộ TAB ----------
@@ -339,7 +340,7 @@
       features.push({ props: row || {}, geometry: ob.geometry, style: ob.style || {} });
     }
     const nGeom = m.objects.filter(Boolean).length;
-    if (!features.length || nGeom < m.objects.length * 0.5) warnings.push(`Chỉ đọc được ${features.length}/${n} đối tượng. Cách khắc phục: trong MapInfo chọn Table → Maintenance → Pack Table (hoặc File → Save Copy As… ra bảng mới), rồi chuyển lại; hoặc Table → Export… sang .MIF và kéo-thả file .MIF + .MID vào công cụ.`);
+    if (m.failed || !nGeom) warnings.push(`Đọc được ${features.length}/${n} dòng có hình học (${m.failed} đối tượng lỗi). Cách khắc phục: trong MapInfo chọn Table → Maintenance → Pack Table (hoặc File → Save Copy As… ra bảng mới), rồi chuyển lại; hoặc Table → Export… sang .MIF và kéo-thả file .MIF + .MID vào công cụ.`);
     return { name: base, fields: dat ? dat.fields : tab.fields, features, crs: m.crs, charset: tab.charset, warnings, total: n };
   }
 
