@@ -338,6 +338,8 @@
       if (!ob || !ob.geometry) continue;
       features.push({ props: row || {}, geometry: ob.geometry, style: ob.style || {} });
     }
+    const nGeom = m.objects.filter(Boolean).length;
+    if (!features.length || nGeom < m.objects.length * 0.5) warnings.push(`Chỉ đọc được ${features.length}/${n} đối tượng. Cách khắc phục: trong MapInfo chọn Table → Maintenance → Pack Table (hoặc File → Save Copy As… ra bảng mới), rồi chuyển lại; hoặc Table → Export… sang .MIF và kéo-thả file .MIF + .MID vào công cụ.`);
     return { name: base, fields: dat ? dat.fields : tab.fields, features, crs: m.crs, charset: tab.charset, warnings, total: n };
   }
 
