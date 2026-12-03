@@ -99,6 +99,7 @@ footer { font-size:11.5px; color:var(--mut); margin-top:18px; line-height:1.5; }
       <button class="btn p" id="xKml">⬇ KML</button>
       <button class="btn p" id="xMbt">⬇ MBTiles</button>
     </div>
+    <label class="chk"><input type="checkbox" id="lite" checked> Làm gọn file GeoJSON / KML: bỏ điểm thừa trên đường ranh (sai lệch ≤ 0,3 m) – file nhẹ hơn, điện thoại mở nhanh. Diện tích ghi trong thuộc tính giữ nguyên.</label>
     <div class="exp"><button class="btn p" id="xMif" style="flex:1 1 100%">⬇ MapInfo (MIF/MID) – để biên tập trên MapInfo</button></div>
     <div class="grid2">
       <div><label>Hệ tọa độ file MapInfo</label><select id="mifCrs"></select></div>
@@ -464,11 +465,50 @@ function download(data, name, type) {
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
 }
 const outName = L0 => L0.name.replace(/[\\/:*?"<>|]+/g, '_');
-function cleanFC(L0) {
-  const meta = { _lndt_ref: { tool: 'mapinfo-tool', labMode: L0.labMode } };
-  return { type: 'FeatureCollection', name: L0.name, features: L0.fc.features.map(f => ({ type: 'Feature', properties: f.properties, geometry: f.geometry })), ...meta };
+// Làm gọn đường ranh: bỏ điểm thừa (Douglas–Peucker, sai lệch ≤ 0,3 m) và làm tròn 6 số lẻ (~0,1 m) → file nhẹ, điện thoại mở nhanh
+const LITE_TOL = 0.3;
+function dpRing(r, closed) {
+  if (r.length <= (closed ? 5 : 3)) return r.map(c => [+c[0].toFixed(6), +c[1].toFixed(6)]);
+  const k = Math.cos(r[0][1] * Math.PI / 180) * 111320, m = 110574, tol2 = LITE_TOL * LITE_TOL;
+  const P = r.map(c => [c[0] * k, c[1] * m]), keep = new Uint8Array(r.length); keep[0] = keep[r.length - 1] = 1;
+  const st = [[0, r.length - 1]];
+  while (st.length) {
+    const [a, b] = st.pop(); let mx = 0, idx = -1;
+    const ax = P[a][0], ay = P[a][1], dx = P[b][0] - ax, dy = P[b][1] - ay, l2 = dx * dx + dy * dy;
+    for (let i = a + 1; i < b; i++) {
+      let t = l2 ? ((P[i][0] - ax) * dx + (P[i][1] - ay) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t));
+      const ex = P[i][0] - ax - t * dx, ey = P[i][1] - ay - t * dy, d2 = ex * ex + ey * ey;
+      if (d2 > mx) { mx = d2; idx = i; }
+    }
+    if (mx > tol2) { keep[idx] = 1; st.push([a, idx], [idx, b]); }
+  }
+  let out = r.filter((c, i) => keep[i]);
+  if (closed && out.length < 4) out = r; // vòng quá nhỏ: giữ nguyên
+  return out.map(c => [+c[0].toFixed(6), +c[1].toFixed(6)]);
 }
-$('#xGeo').onclick = () => { const L0 = S.cur; download(JSON.stringify(cleanFC(L0)), outName(L0) + '.geojson', 'application/geo+json'); log('✔ Đã xuất ' + outName(L0) + '.geojson – chép vào điện thoại rồi nạp bằng ☰ Menu → Nhập file.'); };
+function liteGeom(g) {
+  const pt = c => [+c[0].toFixed(6), +c[1].toFixed(6)];
+  switch (g.type) {
+    case 'Point': return { type: g.type, coordinates: pt(g.coordinates) };
+    case 'MultiPoint': return { type: g.type, coordinates: g.coordinates.map(pt) };
+    case 'LineString': return { type: g.type, coordinates: dpRing(g.coordinates, false) };
+    case 'MultiLineString': return { type: g.type, coordinates: g.coordinates.map(l => dpRing(l, false)) };
+    case 'Polygon': return { type: g.type, coordinates: g.coordinates.map(r => dpRing(r, true)) };
+    case 'MultiPolygon': return { type: g.type, coordinates: g.coordinates.map(p => p.map(r => dpRing(r, true))) };
+  }
+  return g;
+}
+const useLite = () => $('#lite') && $('#lite').checked;
+function cleanFC(L0, lite) {
+  const meta = { _lndt_ref: { tool: 'mapinfo-tool', labMode: L0.labMode } };
+  return { type: 'FeatureCollection', name: L0.name, features: L0.fc.features.map(f => ({ type: 'Feature', properties: f.properties, geometry: lite ? liteGeom(f.geometry) : f.geometry })), ...meta };
+}
+$('#xGeo').onclick = () => {
+  const L0 = S.cur, txt = JSON.stringify(cleanFC(L0, useLite()));
+  download(txt, outName(L0) + '.geojson', 'application/geo+json');
+  const mb = txt.length / 1048576;
+  log(`✔ Đã xuất ${outName(L0)}.geojson (${fmt(mb, 1)} MB${useLite() ? ', đã làm gọn' : ''}) – chép vào điện thoại rồi nạp bằng ☰ Menu → Nhập file.` + (mb > 40 ? '\n⚠ File lớn: điện thoại cấu hình thấp có thể mở chậm. Nên tách theo tiểu khu/xã, hoặc dùng MBTiles để xem kèm GeoJSON nhỏ hơn.' : ''));
+};
 
 // KML: màu dạng aabbggrr
 const kcol = (hex, a) => { const h = (hex || '#888888').replace('#', ''); return a + h.slice(4, 6) + h.slice(2, 4) + h.slice(0, 2); };
@@ -494,7 +534,7 @@ $('#xKml').onclick = () => {
     styles[sid] = `<Style id="${sid}"><LineStyle><color>${kcol(p._stroke || '#000000', 'ff')}</color><width>${p._weight === 0 ? 0 : (p._weight || 1)}</width></LineStyle><PolyStyle><color>${kcol(p._fill, fop)}</color>${p._fill ? '' : '<fill>0</fill>'}</PolyStyle><IconStyle><color>${kcol(p._color || p._fill || '#d32f2f', 'ff')}</color></IconStyle></Style>`;
     const name = [p.tk, p.khoanh, p.lo].filter(v => v != null && v !== '').join('.') || p.lo || '';
     const ext = Object.keys(p).map(k => `<Data name="${esc(k)}"><value>${esc(p[k])}</value></Data>`).join('');
-    pm.push(`<Placemark><name>${esc(name)}</name><styleUrl>#${sid}</styleUrl><ExtendedData>${ext}</ExtendedData>${kmlGeom(f.geometry)}</Placemark>`);
+    pm.push(`<Placemark><name>${esc(name)}</name><styleUrl>#${sid}</styleUrl><ExtendedData>${ext}</ExtendedData>${kmlGeom(useLite() ? liteGeom(f.geometry) : f.geometry)}</Placemark>`);
   });
   const kml = `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${esc(L0.name)}</name><description>Chuyển từ MapInfo bằng LN DaTeh GPS – Công ty TNHH MTV Lâm nghiệp Đạ Tẻh</description>${Object.values(styles).join('')}\n${pm.join('\n')}\n</Document></kml>`;
   download(kml, outName(L0) + '.kml', 'application/vnd.google-earth.kml+xml');

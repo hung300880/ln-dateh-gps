@@ -47,6 +47,7 @@ const KIND = {
 
 /* ================= Bản đồ ================= */
 const map = L.map('map', { zoomControl: false, attributionControl: true, maxZoom: 22, tap: true, rotate: true, touchRotate: false, shiftKeyRotate: false, bearing: 0, rotateControl: { closeOnZeroBearing: true, position: 'bottomleft' } }).setView([11.53, 107.53], 12);
+map.on('moveend zoomend', () => typeof scheduleRefLabels === 'function' && scheduleRefLabels());
 if (map.rotateControl && map.rotateControl.getContainer) map.rotateControl.getContainer().title = 'Bấm để đưa bản đồ về hướng Bắc';
 L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
 map.attributionControl.setPrefix('LN DaTeh GPS');
@@ -817,6 +818,7 @@ $('#navStop').onclick = () => { S.nav = null; navLayer.clearLayers(); $('#navPan
 map.on('click', e => {
   if (S.pickPoint) { const f = S.pickPoint; S.pickPoint = null; return f(e.latlng); }
   if (S.draw) return addVertex(e.latlng);
+  const rh = refBigHit(e.latlng); if (rh) return refPopup(rh.o, rh.f, e.latlng);
   // Truy vấn thuộc tính MBTiles vector
   let hits = [];
   S.mbt.forEach(o => { if (o.visible && o.layer.isVector) hits = hits.concat(o.layer.query(e.latlng, map).map(h => Object.assign({ src: o.name }, h))); });
@@ -1380,7 +1382,7 @@ const layersSheet = sheetFn('Bản đồ nền & lớp dữ liệu', body => {
   rl.querySelectorAll('[data-rdl]').forEach(c => c.onclick = async () => {
     const o = R(c.dataset.rdl); if (!baseLayer) return toast('Chưa chọn bản đồ nền');
     const out = new Map(), zmax = Math.min(17, allBases()[S.set.base].mz || 17);
-    const all = L.geoJSON(o.gj).getBounds(); if (!all.isValid()) return;
+    const all = o.big ? o.big.bounds : L.geoJSON(o.gj).getBounds(); if (!all.isValid()) return;
     tilesForBounds(all.pad(0.1), 10, 13, out); // toàn vùng ở mức tổng quan
     (o.gj.features || []).forEach(f => { try { const b = L.geoJSON(f).getBounds(); const pad = 0.004; tilesForBounds(L.latLngBounds([b.getSouth() - pad, b.getWest() - pad], [b.getNorth() + pad, b.getEast() + pad]), 14, zmax, out); } catch (e) { } });
     const list = [...out.values()];
@@ -1561,7 +1563,7 @@ function logoImg() { if (!_logo) _logo = new Promise(r => { const i = new Image(
 const REF_COLORS = ['#ffeb3b', '#00e5ff', '#ff4081', '#76ff03', '#ff9100', '#e040fb', '#ffffff'];
 S.refs = new Map(); // id -> {meta, gj, layer}
 const refRenderer = L.canvas({ padding: 0.3 });
-async function saveRefMeta() { await DB.put('kv', 'refLayers', [...S.refs.values()].map(o => o.meta)); }
+async function saveRefMeta() { scheduleRefLabels(); await DB.put('kv', 'refLayers', [...S.refs.values()].map(o => o.meta)); }
 function guessLabel(fields) {
   return fields.find(f => /^(so_?lo|lo|lô|ma_?lo|malo|ten_?lo)$/i.test(f)) || fields.find(f => /^(name|ten|tên|label)$/i.test(f)) || fields.find(f => /lo|khoanh|tk/i.test(f)) || '';
 }
@@ -1583,8 +1585,82 @@ function refLegend(o) {
 }
 function refStyled(gj) { return (gj.features || []).some(f => f.properties && f.properties._fill); }
 function refClassKey(p) { return String(pick(p, 'ldlr', 'trang_thai', 'hientrang') || p._fill || '?'); }
+// Lớp tham chiếu lớn (hàng nghìn lô): vẽ theo ô bằng geojson-vt, chỉ những ô đang xem → nhẹ, không treo máy
+const REF_BIG = 1500;
+function walkXY(c, fn) { if (typeof c[0] === 'number') fn(c[0], c[1]); else c.forEach(x => walkXY(x, fn)); }
+function refBigPrep(o) {
+  const feats = o.gj.features || [], n = feats.length, bb = new Float64Array(n * 4);
+  feats.forEach((f, i) => { let w = 180, s = 90, e = -180, nn = -90; if (f.geometry) walkXY(f.geometry.coordinates, (x, y) => { if (x < w) w = x; if (x > e) e = x; if (y < s) s = y; if (y > nn) nn = y; }); bb[i * 4] = w; bb[i * 4 + 1] = s; bb[i * 4 + 2] = e; bb[i * 4 + 3] = nn; });
+  let W = 180, Sx = 90, E = -180, N = -90; for (let i = 0; i < n; i++) if (bb[i * 4] <= bb[i * 4 + 2]) { W = Math.min(W, bb[i * 4]); Sx = Math.min(Sx, bb[i * 4 + 1]); E = Math.max(E, bb[i * 4 + 2]); N = Math.max(N, bb[i * 4 + 3]); }
+  return { bb, bounds: L.latLngBounds([Sx, W], [N, E]), lab: new Array(n), idxKey: null, idx: null, keep: null };
+}
+function ringsOf(g) { return g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []; }
+function inRing(x, y, r) { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+function inPoly(x, y, g) { return ringsOf(g).some(pl => inRing(x, y, pl[0]) && !pl.slice(1).some(h => inRing(x, y, h))); }
+// Điểm đặt nhãn: giữa đoạn cắt ngang dài nhất tại vĩ độ giữa của vòng ngoài lớn nhất
+function refLabelPos(g) {
+  if (g.type === 'Point') return [g.coordinates[0], g.coordinates[1]];
+  let best = null, bl = -1;
+  ringsOf(g).forEach(pl => { const r = pl[0]; let s = 90, n = -90; r.forEach(c => { if (c[1] < s) s = c[1]; if (c[1] > n) n = c[1]; }); const y = (s + n) / 2, xs = [];
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > y) !== (b[1] > y)) xs.push(a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1])); }
+    xs.sort((a, b) => a - b); for (let k = 0; k + 1 < xs.length; k += 2) if (xs[k + 1] - xs[k] > bl) { bl = xs[k + 1] - xs[k]; best = [(xs[k] + xs[k + 1]) / 2, y]; } });
+  if (best) return best;
+  let x = 0, y = 0, c = 0; walkXY(g.coordinates, (a, b) => { x += a; y += b; c++; }); return c ? [x / c, y / c] : null;
+}
+function refStyleOf(o, p) {
+  const m = o.meta, useStyle = m.useStyle !== false && refStyled(o.gj);
+  if (useStyle && p && p._fill) return { color: p._stroke || '#000', weight: p._weight === 0 ? 0 : Math.max(1, p._weight || 1), opacity: Math.min(1, m.opacity + 0.1), fillColor: p._fill, fillOpacity: m.opacity * 0.6 };
+  return { color: m.color, weight: 2, opacity: m.opacity, fillColor: m.color, fillOpacity: m.opacity * 0.12 };
+}
+function renderRefBig(o) {
+  const m = o.meta; o.big = o.big || refBigPrep(o);
+  const B = o.big, hidden = new Set(m.hiddenClasses || []), key = [...hidden].sort().join('|');
+  if (B.idxKey !== key || !B.idx) {
+    const feats = o.gj.features || [], keep = [];
+    feats.forEach((f, i) => { if (f.geometry && (!hidden.size || !hidden.has(refClassKey(f.properties || {})))) keep.push(i); });
+    B.keep = keep; B.idxKey = key;
+    B.idx = VT.geojsonvt({ type: 'FeatureCollection', features: keep.map(i => feats[i]) }, { maxZoom: 18, indexMaxZoom: 4, indexMaxPoints: 100000, tolerance: 2, extent: 4096, buffer: 64, generateId: true });
+  }
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const Grid = L.GridLayer.extend({
+    createTile(c) {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 256 * dpr;
+      const t = B.idx.getTile(c.z, c.x, c.y); if (!t) return cv;
+      const ctx = cv.getContext('2d'), k = 256 * dpr / 4096; ctx.lineJoin = 'round';
+      for (const f of t.features) {
+        const st = refStyleOf(o, f.tags);
+        if (f.type === 1) { ctx.fillStyle = m.color; ctx.strokeStyle = '#000'; f.geometry.forEach(p => { ctx.beginPath(); ctx.arc(p[0] * k, p[1] * k, 5 * dpr, 0, 7); ctx.globalAlpha = m.opacity; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke(); }); continue; }
+        ctx.beginPath();
+        f.geometry.forEach(r => { r.forEach((p, j) => j ? ctx.lineTo(p[0] * k, p[1] * k) : ctx.moveTo(p[0] * k, p[1] * k)); if (f.type === 3) ctx.closePath(); });
+        if (f.type === 3 && st.fillOpacity) { ctx.globalAlpha = st.fillOpacity; ctx.fillStyle = st.fillColor; ctx.fill('evenodd'); }
+        if (st.weight) { ctx.globalAlpha = st.opacity; ctx.strokeStyle = st.color; ctx.lineWidth = st.weight * dpr; ctx.stroke(); }
+        ctx.globalAlpha = 1;
+      }
+      return cv;
+    }
+  });
+  o.layer = new Grid({ maxNativeZoom: 18, maxZoom: 22, zIndex: 30, bounds: B.bounds.pad(0.02), updateWhenZooming: false, keepBuffer: 1 });
+  o.layer.getBounds = () => B.bounds;
+  if (m.visible) o.layer.addTo(map);
+  scheduleRefLabels();
+}
+// Chạm vào lô của lớp lớn → tìm lô chứa điểm chạm
+function refBigHit(ll) {
+  const x = ll.lng, y = ll.lat;
+  for (const o of [...S.refs.values()].reverse()) {
+    if (!o.big || !o.layer || !map.hasLayer(o.layer)) continue;
+    const bb = o.big.bb, feats = o.gj.features;
+    for (const i of o.big.keep) {
+      if (x < bb[i * 4] || x > bb[i * 4 + 2] || y < bb[i * 4 + 1] || y > bb[i * 4 + 3]) continue;
+      const g = feats[i].geometry;
+      if (/Polygon/.test(g.type) && inPoly(x, y, g)) return { o, f: feats[i] };
+    }
+  }
+  return null;
+}
 function renderRef(o) {
   if (o.layer) o.layer.remove();
+  if ((o.gj.features || []).length > REF_BIG) return renderRefBig(o);
   const m = o.meta;
   const st = { color: m.color, weight: 2, opacity: m.opacity, fillOpacity: m.opacity * 0.12, renderer: refRenderer };
   const useStyle = m.useStyle !== false && refStyled(o.gj);
@@ -1594,12 +1670,45 @@ function renderRef(o) {
     style: f => useStyle && f.properties && f.properties._fill ? { color: f.properties._stroke || '#000', weight: f.properties._weight === 0 ? 0 : Math.max(1, f.properties._weight || 1), stroke: f.properties._weight !== 0, opacity: Math.min(1, m.opacity + 0.1), fillColor: f.properties._fill, fillOpacity: m.opacity * 0.6, renderer: refRenderer } : st,
     pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 5, color: '#000', weight: 1, fillColor: m.color, fillOpacity: m.opacity, renderer: refRenderer }),
     onEachFeature: (f, l) => {
-      const v = refLabel(m, f.properties);
-      if (v) l.bindTooltip(v, { permanent: true, direction: 'center', className: 'ref-label' });
+      // Nhãn không gắn sẵn cho từng lô (hàng nghìn nhãn làm treo máy) – vẽ theo khung nhìn trong updateRefLabels()
       l.on('click', e => { L.DomEvent.stop(e); if (S.draw) return addVertex(e.latlng); refPopup(o, f, e.latlng); });
     }
   });
   if (m.visible) o.layer.addTo(map);
+  scheduleRefLabels();
+}
+// Nhãn lớp tham chiếu: chỉ các lô trong khung nhìn, từ zoom 15, tối đa 400 nhãn
+const REF_LABEL_MAX = 400;
+let refLabelLayer = null, refLabelTimer = 0;
+function scheduleRefLabels() { clearTimeout(refLabelTimer); refLabelTimer = setTimeout(updateRefLabels, 120); }
+function updateRefLabels() {
+  if (!refLabelLayer) refLabelLayer = L.layerGroup().addTo(map);
+  refLabelLayer.clearLayers();
+  if (map.getZoom() < 15) return;
+  const vb = map.getBounds().pad(0.05); let n = 0;
+  for (const o of S.refs.values()) {
+    const m = o.meta;
+    if (!m.label || !o.layer || !map.hasLayer(o.layer)) continue;
+    if (o.big) {
+      const bb = o.big.bb, feats = o.gj.features, W = vb.getWest(), E = vb.getEast(), Sx = vb.getSouth(), N = vb.getNorth();
+      for (const i of o.big.keep) {
+        if (n >= REF_LABEL_MAX) break;
+        if (bb[i * 4 + 2] < W || bb[i * 4] > E || bb[i * 4 + 3] < Sx || bb[i * 4 + 1] > N) continue;
+        const pos = o.big.lab[i] || (o.big.lab[i] = refLabelPos(feats[i].geometry)); if (!pos || !vb.contains([pos[1], pos[0]])) continue;
+        const v = refLabel(m, feats[i].properties); if (!v) continue;
+        L.tooltip({ permanent: true, direction: 'center', className: 'ref-label', interactive: false }).setLatLng([pos[1], pos[0]]).setContent(v).addTo(refLabelLayer); n++;
+      }
+      continue;
+    }
+    o.layer.eachLayer(l => {
+      if (n >= REF_LABEL_MAX) return;
+      let pos;
+      if (l.getLatLng) { pos = l.getLatLng(); if (!vb.contains(pos)) return; }
+      else { const b = l.getBounds(); if (!vb.intersects(b)) return; try { pos = l.getCenter(); } catch (e) { pos = b.getCenter(); } if (!vb.contains(pos)) pos = b.getCenter(); }
+      const v = refLabel(m, l.feature && l.feature.properties); if (!v) return;
+      L.tooltip({ permanent: true, direction: 'center', className: 'ref-label', interactive: false }).setLatLng(pos).setContent(v).addTo(refLabelLayer); n++;
+    });
+  }
 }
 function refPopup(o, f, ll) {
   const p = f.properties || {}, div = document.createElement('div');
