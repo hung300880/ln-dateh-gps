@@ -134,6 +134,8 @@
       let name = ''; for (let i = 0; i < 11 && u8[o + i]; i++) name += String.fromCharCode(u8[o + i]);
       fd.push({ name, code: String.fromCharCode(u8[o + 11]), len: u8[o + 16], dec: u8[o + 17] });
     }
+    const NATIVE = { C: 'char', N: 'decimal', I: 'integer', S: 'smallint', F: 'float', L: 'logical', D: 'date' };
+    const native = tabFields === 'native'; if (native) tabFields = fd.map(f => ({ name: f.name, type: NATIVE[f.code] || 'char' }));
     const types = fd.map((f, i) => {
       const tf = tabFields && tabFields[i];
       return { name: tf ? tf.name : f.name, type: tf ? tf.type : ({ C: 'char', N: 'decimal', F: 'float', L: 'logical', D: 'date' }[f.code] || 'char'), len: f.len, dbf: !tabFields };
@@ -318,8 +320,9 @@
   // files: { 'ten.tab': ArrayBuffer, 'ten.map': ..., 'ten.dat': ..., 'ten.id': ... } (không phân biệt hoa thường)
   function readTABSet(files, base) {
     const get = ext => { const k = Object.keys(files).find(n => n.toLowerCase() === (base + '.' + ext).toLowerCase()); return k ? files[k] : null; };
-    const tabBuf = get('tab'); if (!tabBuf) throw new Error('Thiếu file .TAB');
-    const tab = parseTAB(new TextDecoder('latin1').decode(tabBuf));
+    const tabBuf = get('tab');
+    // Thiếu .TAB: vẫn đọc được từ .MAP/.ID (hình học, hệ tọa độ) và .DAT (tên, kiểu trường lấy từ đầu file .DAT)
+    const tab = tabBuf ? parseTAB(new TextDecoder('latin1').decode(tabBuf)) : { type: 'NATIVE', charset: 'WindowsLatin1', fields: 'native', synth: true };
     if (tab.type === 'RASTER') throw new Error('Đây là ảnh nền raster MapInfo (không phải lớp bản đồ vector) – dùng Công cụ MBTiles cho ảnh');
     if (tab.type && tab.type !== 'NATIVE' && tab.type !== 'DBF') throw new Error('Bảng MapInfo kiểu ' + tab.type + ' chưa hỗ trợ (chỉ NATIVE/DBF). Hãy mở trong MapInfo và Save Copy As… hoặc xuất MIF/MID');
     const decode = makeDecoder(tab.charset);
@@ -330,6 +333,7 @@
     if (!mapBuf || !idBuf) throw new Error('Thiếu file .MAP hoặc .ID (bảng không có hình học?)');
     const m = readMAP(mapBuf, idBuf);
     const warnings = m.warnings.slice();
+    if (tab.synth) warnings.push('Không có file .TAB – đã đọc trực tiếp .MAP/.DAT/.ID. Nên chọn kèm file .TAB để chắc chắn đúng tên, kiểu trường và bảng mã.');
     if (!dat) warnings.push('Thiếu file .DAT – không có thuộc tính');
     const n = Math.max(m.objects.length, dat ? dat.rows.length : 0), features = [];
     for (let i = 0; i < n; i++) {
@@ -341,7 +345,7 @@
     }
     const nGeom = m.objects.filter(Boolean).length;
     if (m.failed || !nGeom) warnings.push(`Đọc được ${features.length}/${n} dòng có hình học (${m.failed} đối tượng lỗi). Cách khắc phục: trong MapInfo chọn Table → Maintenance → Pack Table (hoặc File → Save Copy As… ra bảng mới), rồi chuyển lại; hoặc Table → Export… sang .MIF và kéo-thả file .MIF + .MID vào công cụ.`);
-    return { name: base, fields: dat ? dat.fields : tab.fields, features, crs: m.crs, charset: tab.charset, warnings, total: n };
+    return { name: base, fields: dat ? dat.fields : (Array.isArray(tab.fields) ? tab.fields : []), features, crs: m.crs, charset: tab.charset, warnings, total: n };
   }
 
   // ---------- Đọc MIF/MID ----------

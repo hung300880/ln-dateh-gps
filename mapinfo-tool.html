@@ -261,7 +261,7 @@ async function addFiles(files) {
     try { addVectorLayer(f.name.replace(/\.[^.]+$/, ''), f.name, await f.text()); log('✔ Đã đọc ' + f.name); }
     catch (e) { console.error(e); log('✖ ' + f.name + ': ' + e.message); }
   }
-  const keys = Object.keys(groups).filter(k => Object.keys(groups[k].files).some(n => /\.(tab|mif)$/i.test(n)));
+  const keys = Object.keys(groups).filter(k => { const ns = Object.keys(groups[k].files); return ns.some(n => /\.(tab|mif)$/i.test(n)) || (ns.some(n => /\.map$/i.test(n)) && ns.some(n => /\.id$/i.test(n))); });
   if (!keys.length) { if (!files.some(f => /\.(geojson|json|kml|gpx|tiff?)$/i.test(f.name))) log('⚠ Không thấy file .TAB, .MIF, .GeoJSON, .KML, .GPX hoặc .TIF trong các file đã chọn.'); renderList(); return; }
   for (const k of keys) {
     const g = groups[k];
@@ -272,8 +272,8 @@ async function addFiles(files) {
       for (const n of Object.keys(g.files)) if (!/\.ind$/i.test(n)) bufs[n] = await g.files[n].arrayBuffer();
       let src;
       const mifName = Object.keys(bufs).find(n => /\.mif$/i.test(n));
-      const tabName = Object.keys(bufs).find(n => /\.tab$/i.test(n));
-      if (tabName) src = MapInfo.readTABSet(bufs, g.base);
+      const tabName = Object.keys(bufs).find(n => /\.(tab|map)$/i.test(n));
+      if (tabName && !mifName || Object.keys(bufs).some(n => /\.tab$/i.test(n))) src = MapInfo.readTABSet(bufs, g.base);
       else {
         const mifBytes = new Uint8Array(bufs[mifName]);
         const head = new TextDecoder('latin1').decode(mifBytes.subarray(0, 4000));
