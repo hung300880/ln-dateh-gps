@@ -86,6 +86,7 @@ footer { font-size:11.5px; color:var(--mut); margin-top:18px; line-height:1.5; }
       <div><label>Hiện trạng (mã)</label><select id="f_ldlr"></select></div>
       <div><label>Diện tích (ha)</label><select id="f_dt"></select></div>
       <div><label>Nhãn trên bản đồ</label><select id="labMode"><option value="lo_ldlr">Lô + hiện trạng</option><option value="tk_k_lo">TK.Khoảnh.Lô</option><option value="none">Không hiện</option></select></div>
+      <div style="grid-column:1/-1"><label>Viền lô (vùng) khi xuất</label><select id="edge"><option value="file">Giữ màu viền trong file MapInfo</option><option value="fill">Cùng màu hiện trạng – bỏ viền đỏ, vẫn thấy ranh giữa các loại</option><option value="white">Trắng mảnh</option><option value="black">Đen mảnh</option><option value="none">Không viền</option></select></div>
     </div>
 
     <h3>④ Màu hiện trạng</h3>
@@ -233,7 +234,7 @@ function addVectorLayer(base, fname, txt) {
     flatGeoms(ft.geometry).forEach(g => features.push({ props: Object.assign({}, p), geometry: g, style }));
   });
   const src = { fields: fieldSet.map(n => ({ name: n })), features, crs: { proj4: '+proj=longlat +datum=WGS84 +no_defs', label: 'WGS84 – Kinh/Vĩ độ (' + fname.split('.').pop().toUpperCase() + ')', projected: false }, warnings: [], total: features.length };
-  const L0 = { id: ++uid, name: base, src, crsSel: 'auto', tcvn: false, map: {}, colors: {}, labMode: 'none', vector: true };
+  const L0 = { id: ++uid, name: base, src, crsSel: 'auto', tcvn: false, map: {}, colors: {}, labMode: 'none', vector: true, edge: edgePref() };
   Object.keys(FIELD_RX).forEach(k2 => { L0.map[k2] = fieldSet.find(f => FIELD_RX[k2].test(f)) || ''; });
   if (L0.map.lo) L0.labMode = 'lo_ldlr';
   S.layers.push(L0); build(L0); select(L0);
@@ -283,7 +284,7 @@ async function addFiles(files) {
         src = MapInfo.readMIF(dec(mifBytes), midName ? dec(new Uint8Array(bufs[midName])) : null);
         if (!midName) src.warnings.push('Thiếu file .MID – không có thuộc tính');
       }
-      const L0 = { id: ++uid, name: g.base, src, crsSel: 'auto', tcvn: false, map: {}, colors: {}, labMode: 'lo_ldlr' };
+      const L0 = { id: ++uid, name: g.base, src, crsSel: 'auto', tcvn: false, map: {}, colors: {}, labMode: 'lo_ldlr', edge: edgePref() };
       if (src.crs.unknown) L0.crsSel = CRS.DEFAULT;
       const fields = src.fields.map(f => f.name);
       Object.keys(FIELD_RX).forEach(k2 => { L0.map[k2] = fields.find(f => FIELD_RX[k2].test(f)) || ''; });
@@ -338,6 +339,11 @@ function build(L0) {
     if (/Polygon/.test(g.type)) p._fill = fill;
     p._stroke = f.style.stroke || (/Line/.test(g.type) ? fill : '#000000');
     p._weight = f.style.weight || 1;
+    // Viền lô theo lựa chọn (chỉ áp dụng cho vùng)
+    if (/Polygon/.test(g.type) && L0.edge && L0.edge !== 'file') {
+      if (L0.edge === 'none') { p._stroke = fill; p._weight = 0; }
+      else { p._stroke = L0.edge === 'fill' ? fill : L0.edge === 'white' ? '#ffffff' : '#000000'; p._weight = 1; }
+    }
     if (/Point/.test(g.type)) { const pc = f.style.color || LOAI_COLOR[p.loai]; if (pc) p._color = pc; }
     return { type: 'Feature', properties: p, geometry: { type: g.type, coordinates: tr ? mapC(g.coordinates, T) : g.coordinates }, _key: key };
   });
@@ -364,7 +370,7 @@ function draw(L0) {
   if (L0.lf) map.removeLayer(L0.lf);
   const fop = +$('#fop').value;
   L0.lf = L.geoJSON(L0.fc, {
-    style: f => ({ color: f.properties._stroke || '#000', weight: Math.max(1, f.properties._weight || 1), fillColor: f.properties._fill || '#888', fillOpacity: f.properties._fill ? Math.min(0.85, fop) : 0, opacity: 0.9 }),
+    style: f => ({ color: f.properties._stroke || '#000', weight: f.properties._weight === 0 ? 0 : Math.max(1, f.properties._weight || 1), stroke: f.properties._weight !== 0, fillColor: f.properties._fill || '#888', fillOpacity: f.properties._fill ? Math.min(0.85, fop) : 0, opacity: 0.9 }),
     pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 5, color: '#fff', weight: 1, fillColor: f.properties._color || '#d32f2f', fillOpacity: 1 }),
     onEachFeature: (f, l) => l.on('click', () => l.bindPopup(popup(f.properties), { maxWidth: 320 }).openPopup()),
   }).addTo(map);
@@ -429,6 +435,7 @@ function select(L0) {
   const opts = ['<option value="">— không có —</option>'].concat(L0.src.fields.map(f => `<option>${esc(f.name)}</option>`)).join('');
   ['tk', 'khoanh', 'lo', 'ldlr', 'dt'].forEach(k => { const s = $('#f_' + k); s.innerHTML = opts; s.value = L0.map[k] || ''; });
   $('#labMode').value = L0.labMode;
+  $('#edge').value = L0.edge;
   renderLegend(L0); renderList(); estimate();
   const b = L0.lf.getBounds(); if (b.isValid()) map.fitBounds(b, { padding: [20, 20] });
 }
@@ -445,6 +452,8 @@ $('#crsSel').onchange = e => { const L0 = S.cur; L0.crsSel = e.target.value; bui
 $('#tcvn').onchange = e => { S.cur.tcvn = e.target.checked; build(S.cur); renderLegend(S.cur); };
 ['tk', 'khoanh', 'lo', 'ldlr', 'dt'].forEach(k => $('#f_' + k).onchange = e => { S.cur.map[k] = e.target.value; build(S.cur); renderLegend(S.cur); renderList(); });
 $('#labMode').onchange = e => { S.cur.labMode = e.target.value; updateLabels(); };
+const edgePref = () => { try { return localStorage.getItem('mi_edge') || 'file'; } catch (e) { return 'file'; } };
+$('#edge').onchange = e => { S.cur.edge = e.target.value; try { localStorage.setItem('mi_edge', e.target.value); } catch (e2) { } build(S.cur); renderLegend(S.cur); };
 $('#fop').onchange = () => S.cur && draw(S.cur);
 
 // ---------- Xuất ----------
@@ -481,8 +490,8 @@ $('#xKml').onclick = () => {
   const styles = {}, pm = [];
   L0.fc.features.forEach(f => {
     const p = f.properties;
-    const sid = 's' + (p._fill || 'x').replace('#', '') + '_' + (p._stroke || '').replace('#', '') + '_' + (p._weight || 1);
-    styles[sid] = `<Style id="${sid}"><LineStyle><color>${kcol(p._stroke || '#000000', 'ff')}</color><width>${p._weight || 1}</width></LineStyle><PolyStyle><color>${kcol(p._fill, fop)}</color>${p._fill ? '' : '<fill>0</fill>'}</PolyStyle><IconStyle><color>${kcol(p._color || p._fill || '#d32f2f', 'ff')}</color></IconStyle></Style>`;
+    const sid = 's' + (p._fill || 'x').replace('#', '') + '_' + (p._stroke || '').replace('#', '') + '_' + (p._weight === 0 ? 0 : (p._weight || 1));
+    styles[sid] = `<Style id="${sid}"><LineStyle><color>${kcol(p._stroke || '#000000', 'ff')}</color><width>${p._weight === 0 ? 0 : (p._weight || 1)}</width></LineStyle><PolyStyle><color>${kcol(p._fill, fop)}</color>${p._fill ? '' : '<fill>0</fill>'}</PolyStyle><IconStyle><color>${kcol(p._color || p._fill || '#d32f2f', 'ff')}</color></IconStyle></Style>`;
     const name = [p.tk, p.khoanh, p.lo].filter(v => v != null && v !== '').join('.') || p.lo || '';
     const ext = Object.keys(p).map(k => `<Data name="${esc(k)}"><value>${esc(p[k])}</value></Data>`).join('');
     pm.push(`<Placemark><name>${esc(name)}</name><styleUrl>#${sid}</styleUrl><ExtendedData>${ext}</ExtendedData>${kmlGeom(f.geometry)}</Placemark>`);
@@ -564,7 +573,7 @@ function drawTile(ctx, items, list, z, x, y, fop, lz, labMode) {
       const polys = it.type === 'Polygon' ? [it.coords] : it.coords;
       ctx.beginPath(); polys.forEach(pl => pl.forEach(r => { ring(r); ctx.closePath(); }));
       if (p._fill) { ctx.globalAlpha = fop; ctx.fillStyle = p._fill; ctx.fill('evenodd'); ctx.globalAlpha = 1; }
-      ctx.strokeStyle = p._stroke || '#000'; ctx.lineWidth = Math.max(1, p._weight || 1) * (z >= 15 ? 1.2 : 0.8); ctx.stroke();
+      if (p._weight !== 0) { ctx.strokeStyle = p._stroke || '#000'; ctx.lineWidth = Math.max(1, p._weight || 1) * (z >= 15 ? 1.2 : 0.8); ctx.stroke(); }
     } else if (/LineString/.test(it.type)) {
       const ls = it.type === 'LineString' ? [it.coords] : it.coords;
       ctx.beginPath(); ls.forEach(ring); ctx.strokeStyle = p._stroke || '#c00'; ctx.lineWidth = Math.max(1.5, p._weight || 1); ctx.stroke();

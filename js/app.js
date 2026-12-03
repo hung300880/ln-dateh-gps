@@ -1591,7 +1591,7 @@ function renderRef(o) {
   const hidden = new Set(m.hiddenClasses || []);
   o.layer = L.geoJSON(o.gj, {
     filter: f => !hidden.size || !hidden.has(refClassKey(f.properties || {})),
-    style: f => useStyle && f.properties && f.properties._fill ? { color: f.properties._stroke || '#000', weight: Math.max(1, f.properties._weight || 1), opacity: Math.min(1, m.opacity + 0.1), fillColor: f.properties._fill, fillOpacity: m.opacity * 0.6, renderer: refRenderer } : st,
+    style: f => useStyle && f.properties && f.properties._fill ? { color: f.properties._stroke || '#000', weight: f.properties._weight === 0 ? 0 : Math.max(1, f.properties._weight || 1), stroke: f.properties._weight !== 0, opacity: Math.min(1, m.opacity + 0.1), fillColor: f.properties._fill, fillOpacity: m.opacity * 0.6, renderer: refRenderer } : st,
     pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 5, color: '#000', weight: 1, fillColor: m.color, fillOpacity: m.opacity, renderer: refRenderer }),
     onEachFeature: (f, l) => {
       const v = refLabel(m, f.properties);

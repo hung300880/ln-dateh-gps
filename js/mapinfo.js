@@ -570,7 +570,7 @@
       const fill = hexInt(p._fill || p.fill), stroke = hexInt(p._stroke || p.stroke) ?? kc, col = hexInt(p._color || p['marker-color']) ?? kc;
       const w = Math.max(1, Math.min(7, Math.round(p._weight || p['stroke-width'] || 2)));
       const calc = {};
-      const pen = c => `    Pen (${w},2,${c})`;
+      const pen = c => p._weight === 0 ? '    Pen (1,1,0)' : `    Pen (${w},2,${c})`; // _weight 0 = không viền
       switch (g.type) {
         case 'Point': L.push('Point ' + T(g.coordinates), `    Symbol (35,${col != null ? col : 16711680},12)`); break;
         case 'MultiPoint': L.push('Multipoint ' + g.coordinates.length); g.coordinates.forEach(c => L.push(T(c))); L.push(`    Symbol (35,${col != null ? col : 16711680},12)`); break;
